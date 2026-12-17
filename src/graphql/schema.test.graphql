@@ -1,0 +1,5 @@
+# Sólo se carga con NODE_ENV=test: deja la base con datos conocidos para los E2E.
+extend type Mutation {
+  resetear: Boolean!
+  sembrar: Boolean!
+}

@@ -19,6 +19,7 @@ RUN npm install --no-audit --no-fund
 COPY src ./src
 COPY scripts ./scripts
 COPY tests ./tests
+COPY vitest.config.ts codegen.ts ./
 
 # Archivos de infraestructura: el checklist de seguridad los revisa también
 # (configuración de Docker, mínimos privilegios en la base de datos).

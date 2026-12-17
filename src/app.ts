@@ -1,6 +1,7 @@
 import path from 'path';
 import express from 'express';
 import helmet from 'helmet';
+import { expressMiddleware } from '@apollo/server/express4';
 
 import config from './config';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
@@ -12,6 +13,8 @@ import reportesRoutes from './routes/reportes.routes';
 import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
+import { crearContexto } from './graphql/contexto';
+import { crearServidor } from './graphql/servidor';
 
 const app = express();
 
@@ -83,6 +86,13 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/_diagnostico', debugRoutes);
 
 app.use('/api', rutaNoEncontrada);
+
+// --- GraphQL ----------------------------------------------------------------
+// Los tests del TP4 importan `app` de forma síncrona: Apollo arranca en segundo
+// plano y, si no pudiera, responde con error a cada petición a /graphql.
+const servidorGraphql = crearServidor();
+servidorGraphql.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();
+app.use('/graphql', expressMiddleware(servidorGraphql, { context: crearContexto }));
 
 app.use(manejadorErrores);
 
