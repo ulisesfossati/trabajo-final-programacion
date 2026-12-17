@@ -12,6 +12,42 @@ que los alumnos tienen que encontrar, observar, explicar y corregir.
 
 ---
 
+## Trabajo final: API GraphQL
+
+La API se migra de REST a GraphQL en `POST /graphql` (Apollo Server 4 sobre el
+mismo Express). Las rutas REST siguen andando hasta que el front termine de
+migrar.
+
+- **Especificaciones**: con [Spec-Kit](https://github.com/github/spec-kit), en
+  `specs/NNN-nombre/` (`spec.md`, `plan.md` y `tasks.md`). La base común es
+  `specs/000-base-graphql/`.
+- **Tipos**: `src/graphql/schema.graphql` es la única fuente de verdad. Después
+  de cambiarlo se regeneran los tipos y se sube `src/graphql/tipos.generados.ts`
+  en el mismo commit:
+
+  ```bash
+  docker compose exec app npm run codegen
+  ```
+
+| Nivel de tests | Comando |
+|---|---|
+| Unitarios, resolvers e integración (TP4 con `node:test` y después Vitest) | `docker compose exec app npm test` |
+| Seguridad (batería del TP4 y fallas 25 a 32) | `docker compose exec app npm run test:seguridad` |
+| Análisis estático de seguridad | `docker compose exec app npm run check:security` |
+| Tipos | `docker compose exec app npm run typecheck` |
+| E2E (Playwright, con la app levantada) | `npm run test:e2e` |
+
+> **Hay que recrear el volumen de la base una vez.** La tabla `mesas` se crea en
+> `docker/initdb/`, que sólo corre con el volumen vacío:
+> `docker compose down -v && docker compose up -d --build`.
+> **Esto borra los datos locales.**
+
+### Esquema final
+
+### Ejemplos de operaciones
+
+---
+
 ## 1. Levantar el proyecto
 
 Requisitos: **Docker Desktop** (o Docker Engine + Compose v2).
