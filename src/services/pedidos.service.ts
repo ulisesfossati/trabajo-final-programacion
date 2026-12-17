@@ -207,6 +207,56 @@ export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDe
   return rows;
 }
 
+/**
+ * Ciclo de un pedido, con los valores internos: a qué estados puede pasar cada
+ * uno. Entregado y cancelado no salen a ningún lado.
+ */
+const TRANSICIONES: Record<string, readonly string[]> = {
+  abierto: ['preparando', 'cancelado'],
+  preparando: ['listo'],
+  listo: ['entregado'],
+};
+
+/** Dice si un pedido puede pasar de un estado a otro. Función pura: no toca la base. */
+export function puedeCambiarEstado(desde: string, hacia: string): boolean {
+  return Object.hasOwn(TRANSICIONES, desde) && TRANSICIONES[desde].includes(hacia);
+}
+
+export interface FiltrosDeCola {
+  mesaId?: number | null;
+  estado?: string | null;
+  limite: number;
+}
+
+/** La cola de la barra: en orden de llegada, el pedido más viejo primero. */
+export async function listarCola({ mesaId, estado, limite }: FiltrosDeCola): Promise<Pedido[]> {
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos
+      WHERE ($1::int IS NULL OR mesa_id = $1)
+        AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id
+      LIMIT $3`,
+    [mesaId ?? null, estado ?? null, limite]
+  );
+  return rows;
+}
+
+export type ResultadoCambio = { pedido: Pedido } | { error: 'no-existe' | 'transicion' };
+
+/** Mueve un pedido al estado pedido, si su ciclo lo permite. */
+export async function avanzarEstado(id: Id, hacia: string): Promise<ResultadoCambio> {
+  const actual = await obtener(id);
+  if (!actual) return { error: 'no-existe' };
+  if (!puedeCambiarEstado(actual.estado, hacia)) return { error: 'transicion' };
+
+  // Sólo cambia si nadie lo movió desde que se leyó: dos baristas no se pisan.
+  const { rows } = await db.query<Pedido>(
+    'UPDATE pedidos SET estado = $1 WHERE id = $2 AND estado = $3 RETURNING *',
+    [hacia, actual.id, actual.estado]
+  );
+  return rows[0] ? { pedido: rows[0] } : { error: 'transicion' };
+}
+
 /** Busca un producto por id (helper interno). */
 async function buscarProducto(productoId: number): Promise<Producto> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);

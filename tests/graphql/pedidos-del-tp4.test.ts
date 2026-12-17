@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import app from '../../src/app';
 import * as db from '../../src/db';
 import { sembrar } from '../../src/services/entorno-test.service';
-import { idDeMesa, idDeProducto, MUFFIN } from './ayudas-pedidos';
+import { barista } from './ayudas';
+import { ejecutar, idDeMesa, idDeProducto, MUFFIN } from './ayudas-pedidos';
 
 /**
  * Los tests de pedidos del TP4 (tests/pedidos.test.ts), por POST /graphql.
@@ -82,5 +83,33 @@ describe('Pedidos del TP4 por GraphQL', () => {
     const pedido: Pedido = res.body.data.pedido;
     expect(pedido.items).toEqual([{ cantidad: 1, producto: { nombre: 'Espresso Taza grande Etiopía' } }]);
     expect(pedido.total).toBe(11140);
+  });
+
+  // En el TP4 cualquiera listaba y cambiaba pedidos; ahora es del personal (specs/006).
+  it('el personal lista los pedidos de todas las mesas', async () => {
+    await crear(2, [{ nombre: MUFFIN, cantidad: 1 }]);
+    await crear(6, [{ nombre: MUFFIN, cantidad: 1 }]);
+
+    const respuesta = await ejecutar<{ pedidos: { id: string }[] }>(
+      'query Pedidos { pedidos(limit: 50) { id } }',
+      {},
+      barista()
+    );
+
+    expect(respuesta.errors).toBeUndefined();
+    expect(respuesta.data?.pedidos.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('el estado de un pedido se puede actualizar', async () => {
+    const creado = await crear(2, [{ nombre: 'Espresso Pocillo Colombia', cantidad: 1 }]);
+
+    const respuesta = await ejecutar<{ cambiarEstadoPedido: { estado: string } }>(
+      'mutation CambiarEstado($id: ID!) { cambiarEstadoPedido(id: $id, estado: EN_PREPARACION) { estado } }',
+      { id: creado.id },
+      barista()
+    );
+
+    expect(respuesta.errors).toBeUndefined();
+    expect(respuesta.data?.cambiarEstadoPedido.estado).toBe('EN_PREPARACION');
   });
 });
