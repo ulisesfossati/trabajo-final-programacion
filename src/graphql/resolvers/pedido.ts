@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import * as pedidos from '../../services/pedidos.service';
-import { errorDeEntrada, validar } from '../errores';
+import { errorDeEntrada, noEncontrado, validar } from '../errores';
+import { requiereRol } from '../permisos';
 import type { Resolvers } from '../tipos.generados';
 
 const MAX_ITEMS = 20;
@@ -12,12 +13,19 @@ const MENSAJE_ITEMS = `El pedido debe tener entre 1 y ${MAX_ITEMS} ítems.`;
 const MENSAJE_PRODUCTO = 'Uno de los productos del pedido no existe.';
 const MENSAJE_CANTIDAD = `La cantidad debe estar entre 1 y ${MAX_CANTIDAD}.`;
 
+/** Una mesa del salón por su id; ausente o null es para retirar. */
+const esquemaMesaId = z
+  .number({ error: MENSAJE_MESA })
+  .int({ error: MENSAJE_MESA })
+  .positive({ error: MENSAJE_MESA })
+  .nullish();
+
 /**
  * Entrada de crearPedido. Los mensajes son fijos: nunca repiten lo que mandó
  * el cliente (fallas 5 y 7 del TP4).
  */
 export const esquemaNuevoPedido = z.object({
-  mesaId: z.number({ error: MENSAJE_MESA }).int({ error: MENSAJE_MESA }).positive({ error: MENSAJE_MESA }).nullish(),
+  mesaId: esquemaMesaId,
   items: z
     .array(
       z.object({
@@ -52,6 +60,16 @@ export const resolversDePedido: Resolvers = {
   Query: {
     // Público: el cliente sigue su pedido sin login. Un id inválido es un pedido que no existe.
     pedido: (_padre, { id }) => pedidos.obtener(id),
+
+    pedidos: (_padre, { mesaId, estado, limit }, ctx) => {
+      requiereRol(ctx, 'barista', 'mozo', 'admin');
+      // Cada argumento por separado: así el mensaje no lleva el nombre del campo.
+      return pedidos.listarCola({
+        mesaId: validar(esquemaMesaId, mesaId),
+        estado,
+        limite: validar(esquemaLimite, limit ?? 20),
+      });
+    },
   },
 
   Pedido: {
@@ -79,6 +97,18 @@ export const resolversDePedido: Resolvers = {
       const resultado = await pedidos.crearEnMesa(datos);
       if ('falta' in resultado) {
         throw errorDeEntrada(resultado.falta === 'mesa' ? 'La mesa no existe.' : MENSAJE_PRODUCTO);
+      }
+      return resultado.pedido;
+    },
+
+    cambiarEstadoPedido: async (_padre, { id, estado }, ctx) => {
+      // El rol va primero: a quien no tiene permiso no se le dice si el pedido existe.
+      requiereRol(ctx, 'barista', 'admin');
+      const resultado = await pedidos.avanzarEstado(id, estado);
+      if ('error' in resultado) {
+        throw resultado.error === 'no-existe'
+          ? noEncontrado('El pedido no existe.')
+          : errorDeEntrada('El pedido no puede pasar a ese estado.');
       }
       return resultado.pedido;
     },
