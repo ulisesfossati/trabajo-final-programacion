@@ -4,7 +4,7 @@ import { ApolloServer } from '@apollo/server';
 
 import type { Contexto } from './contexto';
 import { armarResolvers } from './resolvers';
-import { formatearError, reglasDeValidacion } from './seguridad';
+import { formatearError, pluginsDeSeguridad, reglasDeValidacion } from './seguridad';
 
 /** El esquema de producción y, sólo con NODE_ENV=test, resetear y sembrar. */
 export function leerEsquema(entorno = process.env.NODE_ENV): string[] {
@@ -19,6 +19,7 @@ export function crearServidor(entorno = process.env.NODE_ENV): ApolloServer<Cont
     resolvers: armarResolvers(entorno),
     csrfPrevention: true,
     validationRules: reglasDeValidacion,
+    plugins: pluginsDeSeguridad,
     formatError: formatearError,
   });
 }
