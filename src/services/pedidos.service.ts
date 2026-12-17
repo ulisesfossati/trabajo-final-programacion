@@ -171,23 +171,17 @@ export async function obtener(id: Id): Promise<Pedido | null> {
   return rows[0] ?? null;
 }
 
-/** Los ítems de un pedido, en el orden en que se cargaron. */
-export async function itemsDe(pedidoId: number): Promise<PedidoItem[]> {
+/** Los ítems de varios pedidos, en el orden en que se cargaron. */
+export async function itemsDePedidos(idsDePedido: readonly number[]): Promise<PedidoItem[]> {
   const { rows } = await db.query<PedidoItem>(
     `SELECT pi.*, pr.nombre AS producto_nombre
        FROM pedido_items pi
        JOIN productos pr ON pr.id = pi.producto_id
-      WHERE pi.pedido_id = $1
+      WHERE pi.pedido_id = ANY($1::int[])
       ORDER BY pi.id`,
-    [pedidoId]
+    [idsDePedido]
   );
   return rows;
-}
-
-/** El producto de un ítem, aunque esté dado de baja: un pedido viejo muestra lo que se pidió. */
-export async function productoDeItem(productoId: number): Promise<Producto | null> {
-  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);
-  return rows[0] ?? null;
 }
 
 export interface FiltrosDeMesa {
@@ -203,6 +197,23 @@ export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDe
       ORDER BY id DESC
       LIMIT $3`,
     [mesaId, estado ?? null, limite]
+  );
+  return rows;
+}
+
+/** El mayor `limit` de Mesa.pedidos: sin tope, una mesa con miles de pedidos los traería todos (falla 28). */
+const MAX_PEDIDOS_POR_MESA = 50;
+
+/** Los pedidos de varias mesas en una consulta: hasta 50 por mesa, los más nuevos primero. */
+export async function deMesas(idsDeMesa: readonly number[], estado?: string | null): Promise<Pedido[]> {
+  const { rows } = await db.query<Pedido>(
+    `SELECT id, mesa, mesa_id, cliente, estado, total, creado_en
+       FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY mesa_id ORDER BY id DESC) AS orden
+               FROM pedidos
+              WHERE mesa_id = ANY($1::int[]) AND ($2::text IS NULL OR estado = $2)) AS numerados
+      WHERE orden <= $3
+      ORDER BY mesa_id, id DESC`,
+    [idsDeMesa, estado ?? null, MAX_PEDIDOS_POR_MESA]
   );
   return rows;
 }

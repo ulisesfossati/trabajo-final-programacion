@@ -1,4 +1,3 @@
-import * as pedidos from '../../services/pedidos.service';
 import { validar } from '../errores';
 import type { Resolvers } from '../tipos.generados';
 import { esquemaLimite } from './pedido';
@@ -9,9 +8,11 @@ import { esquemaLimite } from './pedido';
  */
 export const resolversDeMesa: Resolvers = {
   Mesa: {
-    pedidos: (mesa, { estado, limit }) => {
+    pedidos: async (mesa, { estado, limit }, ctx) => {
       const limite = validar(esquemaLimite, limit ?? 20);
-      return pedidos.listarDeMesa(mesa.id, { estado, limite });
+      // El loader trae hasta 50 por mesa para todas las mesas juntas; cada una recorta a su limit.
+      const deLaMesa = await ctx.loaders.pedidosDeMesa.load({ mesaId: mesa.id, estado });
+      return deLaMesa.slice(0, limite);
     },
   },
 };

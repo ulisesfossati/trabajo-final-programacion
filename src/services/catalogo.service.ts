@@ -72,6 +72,12 @@ export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
   return { ...rows[0], precio: calcularPrecio(rows[0]) };
 }
 
+/** Varios productos por id, también los dados de baja: un pedido viejo muestra lo que se pidió. */
+export async function obtenerVarios(ids: readonly number[]): Promise<Producto[]> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = ANY($1::int[])', [ids]);
+  return rows;
+}
+
 /** Crea un producto nuevo. */
 export async function crear(datos: DatosProductoEntrada): Promise<Producto> {
   const { rows } = await db.query<Producto>(
