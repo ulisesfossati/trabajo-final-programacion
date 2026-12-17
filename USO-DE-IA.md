@@ -64,3 +64,21 @@ Hacen falta al menos 5 entradas, y al menos 2 tienen que tratar las fallas 25 a 
 - **Cómo se detectó**: en la revisión de seguridad del diff antes de subir la rama, hecha por otro agente que leyó el código y no las conclusiones del primero.
 - **Cómo se corrigió**: un test en rojo, `tests/graphql/productos-rest.test.ts` (commit `test: la ruta rest de productos sigue igual (rojo)`), y la ruta pasa solo `tipo`, `variedad` y `q` (commit `fix: la ruta rest de productos sigue igual (verde)`).
 - **Qué aprendimos**: cambiar la firma de un servicio compartido alcanza a todos sus llamadores, y los tests de la funcionalidad nueva no miran la ruta vieja. Antes de dar por terminado un cambio a un servicio, se buscan todos sus llamadores.
+
+## 4. Cuatro tests pasaban desde el rojo
+
+- **Fecha e integrante**: 17/12/2026, Ulises.
+- **Agente**: Claude Code. Agente de backend con Claude Opus 5.5.
+- **Funcionalidad o falla**: fallas 29 y 32, `specs/029-lotes-de-operaciones` y `specs/032-peticiones-grandes`.
+- **Qué se le pidió**: los tests de las dos fallas en commits en rojo, sin tocar `src/`, con la salida de la corrida, y después el código.
+- **Qué devolvió**: 13 tests en dos commits `(rojo)` sin cambios en `src/`. Fallaban 9 y pasaban 4 desde el principio: CA-5 y CA-6 de la 029, CA-3 y CA-6 de la 032. El agente los llamó «guardas de regresión»: cuidan que la protección no se pase de largo (una operación sola sigue andando, un documento con dos operaciones no es un lote, 90 KB se aceptan y la subida de imágenes conserva su propio límite).
+- **Qué estaba mal o era inseguro**: nada de eso estaba mal, pero no alcanzaba como prueba. Un test que pasa antes de que exista el código puede medir lo correcto o puede no fallar nunca, y en el historial y en el PR los dos casos se ven igual. Además, que el agente los llamara guardas no prueba que lo sean.
+- **Cómo se detectó**: en la salida del rojo, al revisar que cada test fallara por el motivo correcto.
+- **Cómo se corrigió**: los tests no cambiaron (PR #6). Se rompió a propósito, sin commitear, lo que cuida cada uno, y se miró que se pusiera en rojo:
+  - Tope de 100 KB para todas las rutas: falla CA-6 de la 032.
+  - Tope de `/graphql` bajado a 50 KB: falla CA-3 de la 032.
+  - Rechazar cualquier cuerpo: falla CA-5 de la 029.
+  - Tomar un documento con dos operaciones como lote: falla CA-6 de la 029.
+
+  Con los otros nueve se hizo lo mismo. Sacar `unaSolaOperacion` pone en rojo CA-1 a CA-4 de la 029. Prender `allowBatchedHttpRequests` pone en rojo CA-7. Sacar el parser de 100 KB pone en rojo CA-1, CA-2, CA-4 y CA-5 de la 032.
+- **Qué aprendimos**: que todo esté en verde no dice que los tests midan algo. Un test que pasa en el commit del rojo se justifica en el PR, y se comprueba rompiendo a propósito lo que cuida. Lo confirmó la F10: al pasar `Mesa.pedidos` a DataLoader, un test de la falla 27 que espiaba una función que dejó de llamarse siguió en verde sin medir esa parte.
