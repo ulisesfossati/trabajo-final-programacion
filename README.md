@@ -42,6 +42,35 @@ migrar.
 > `docker compose down -v && docker compose up -d --build`.
 > **Esto borra los datos locales.**
 
+### Cliente del front
+
+`src/public/js/graphql.js` es el único archivo del sitio que hace `fetch`. Las
+pantallas definen sus operaciones como constantes con nombre y mandan los
+valores del usuario en `variables`, nunca pegados en el texto de la operación:
+
+```js
+var CREAR_PEDIDO = 'mutation CrearPedido($input: NuevoPedidoInput!) {' +
+  ' crearPedido(input: $input) { id total } }';
+
+consultar(CREAR_PEDIDO, { input: { mesaId: mesaId, items: items } })
+  .then(function (data) {
+    mostrarConfirmacion(data.crearPedido);
+  })
+  .catch(function (error) {
+    // El carrito no se toca: el pedido se puede corregir y reintentar.
+    aviso.textContent = error.message;
+    if (error.codigo === 'UNAUTHENTICATED') mostrarLogin();
+  });
+```
+
+`consultar()` resuelve con `data`. Si la respuesta trae `errors` rechaza con un
+`Error`, aunque el HTTP sea 200: `message` es el texto para mostrar (siempre con
+`textContent`), `codigo` es el `extensions.code` del primer error y `errores` es
+la lista completa. Si no hay conexión, `codigo` vale `SIN_CONEXION`.
+
+`subirImagen(archivo)` sube una imagen del panel por la única ruta REST que
+queda y resuelve con `{ url, bytes }`.
+
 ### Esquema final
 
 ### Ejemplos de operaciones
