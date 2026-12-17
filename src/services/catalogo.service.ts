@@ -2,11 +2,13 @@ import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
 import type { DatosProducto, Producto, ProductoConPrecio } from '../tipos';
 
-/** Filtros del menú, tal como llegan en la query string. */
+/** Filtros del menú, tal como llegan en la query string o ya validados por GraphQL. */
 export interface FiltrosCatalogo {
   tipo?: string;
   variedad?: string;
   q?: string;
+  precioMax?: number;
+  limite?: number;
 }
 
 /** Datos que manda el panel de administración al crear o editar. */
@@ -33,7 +35,7 @@ type Id = number | string;
 
 /** Lista productos aplicando los filtros del menú. */
 export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
-  const { tipo, variedad, q } = filtros;
+  const { tipo, variedad, q, precioMax, limite } = filtros;
 
   const valores: unknown[] = [];
   let sql = 'SELECT * FROM productos WHERE activo = true';
@@ -46,14 +48,19 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
     sql += ` AND variedad = $${valores.length}`;
   }
   if (q) {
-    valores.push(`%${q}%`);
-    sql += ` AND (nombre ILIKE $${valores.length} OR descripcion ILIKE $${valores.length})`;
+    // Sin escapar, un "%" o un "_" en la búsqueda traería todo el catálogo.
+    valores.push(`%${String(q).replace(/[\\%_]/g, '\\$&')}%`);
+    sql += ` AND (nombre ILIKE $${valores.length} ESCAPE '\\' OR descripcion ILIKE $${valores.length} ESCAPE '\\')`;
   }
   sql += ' ORDER BY tipo, variedad NULLS FIRST, id';
 
   const { rows } = await db.query<Producto>(sql, valores);
 
-  return rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  // El precio máximo se aplica sobre calcularPrecio(): la fórmula no se repite en el SQL.
+  const productos = rows
+    .map((p) => ({ ...p, precio: calcularPrecio(p) }))
+    .filter((p) => precioMax === undefined || p.precio <= precioMax);
+  return limite === undefined ? productos : productos.slice(0, limite);
 }
 
 /** Obtiene un producto por id. */
