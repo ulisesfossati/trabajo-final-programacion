@@ -14,7 +14,7 @@ import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
 import { crearContexto } from './graphql/contexto';
-import { unaSolaOperacion } from './graphql/peticion';
+import { cuerpoJson, erroresDelCuerpo, unaSolaOperacion } from './graphql/peticion';
 import { crearServidor } from './graphql/servidor';
 
 const app = express();
@@ -58,6 +58,9 @@ app.use(
   })
 );
 
+// Falla 32: /graphql lee su cuerpo con su propio tope (100 KB). Va antes del
+// parser general porque express.json no vuelve a leer un cuerpo ya leído.
+app.use('/graphql', cuerpoJson, erroresDelCuerpo);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
