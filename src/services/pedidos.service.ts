@@ -159,6 +159,54 @@ export async function crearEnMesa(datos: PedidoNuevo): Promise<ResultadoCrear> {
   return { pedido };
 }
 
+/** Un id que no es un entero de la base es un pedido que no existe: no hace falta consultar. */
+function esIdValido(id: Id): boolean {
+  return /^\d{1,9}$/.test(String(id));
+}
+
+/** Devuelve la fila del pedido, o null si no existe o el id no es un número. */
+export async function obtener(id: Id): Promise<Pedido | null> {
+  if (!esIdValido(id)) return null;
+  const { rows } = await db.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/** Los ítems de un pedido, en el orden en que se cargaron. */
+export async function itemsDe(pedidoId: number): Promise<PedidoItem[]> {
+  const { rows } = await db.query<PedidoItem>(
+    `SELECT pi.*, pr.nombre AS producto_nombre
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pi.pedido_id = $1
+      ORDER BY pi.id`,
+    [pedidoId]
+  );
+  return rows;
+}
+
+/** El producto de un ítem, aunque esté dado de baja: un pedido viejo muestra lo que se pidió. */
+export async function productoDeItem(productoId: number): Promise<Producto | null> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);
+  return rows[0] ?? null;
+}
+
+export interface FiltrosDeMesa {
+  estado?: string | null;
+  limite: number;
+}
+
+/** Los pedidos de una mesa, los más nuevos primero. */
+export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDeMesa): Promise<Pedido[]> {
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos
+      WHERE mesa_id = $1 AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id DESC
+      LIMIT $3`,
+    [mesaId, estado ?? null, limite]
+  );
+  return rows;
+}
+
 /** Busca un producto por id (helper interno). */
 async function buscarProducto(productoId: number): Promise<Producto> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);

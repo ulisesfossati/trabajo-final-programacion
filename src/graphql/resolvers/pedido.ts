@@ -35,8 +35,43 @@ export const esquemaNuevoPedido = z.object({
     .max(MAX_ITEMS, { error: MENSAJE_ITEMS }),
 });
 
+/** `limit` de las listas de pedidos: 20 por defecto, 50 como máximo (falla 28). */
+export const esquemaLimite = z
+  .number({ error: 'El límite debe estar entre 1 y 50.' })
+  .int({ error: 'El límite debe estar entre 1 y 50.' })
+  .min(1, { error: 'El límite debe estar entre 1 y 50.' })
+  .max(50, { error: 'El límite debe estar entre 1 y 50.' });
+
+/** La base devuelve NUMERIC como texto ("17220.00"); la API habla en pesos enteros. */
+function pesos(valor: number | string): number {
+  return Math.round(Number(valor));
+}
+
 /** Pedido e ItemPedido: pedido, pedidos, crearPedido y cambiarEstadoPedido. */
 export const resolversDePedido: Resolvers = {
+  Query: {
+    // Público: el cliente sigue su pedido sin login. Un id inválido es un pedido que no existe.
+    pedido: (_padre, { id }) => pedidos.obtener(id),
+  },
+
+  Pedido: {
+    // null: el pedido es para retirar en la barra.
+    mesa: (pedido) => (pedido.mesa_id === null ? null : pedidos.obtenerMesa(pedido.mesa_id)),
+    items: (pedido) => pedidos.itemsDe(pedido.id),
+    total: (pedido) => pesos(pedido.total),
+    creadoEn: (pedido) => new Date(pedido.creado_en).toISOString(),
+  },
+
+  ItemPedido: {
+    producto: async (item) => {
+      const producto = await pedidos.productoDeItem(item.producto_id);
+      // La clave foránea garantiza que exista: si falta, es un error interno.
+      if (!producto) throw new Error('Ítem sin producto.');
+      return producto;
+    },
+    subtotal: (item) => pesos(item.precio_unitario) * item.cantidad,
+  },
+
   Mutation: {
     // Sin control de rol: el sitio no tiene login y cualquiera puede pedir.
     crearPedido: async (_padre, { input }) => {
