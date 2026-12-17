@@ -12,7 +12,7 @@ interface UsuarioInicial {
 }
 
 /**
- * Carga los datos iniciales (usuarios y catálogo) si la base está vacía.
+ * Carga los datos iniciales (usuarios, catálogo y mesas) si la base está vacía.
  *
  * Las contraseñas se guardan hasheadas con bcrypt (cada hash lleva su propia
  * sal), nunca en texto plano: si la base se filtra, no se leen las claves.
@@ -45,6 +45,9 @@ export const USUARIOS_INICIALES: UsuarioInicial[] = [
     nombre: 'Cliente',
   },
 ];
+
+/** Las mesas del salón: 1 a 12. */
+export const MESAS_INICIALES = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export async function inicializarBase(): Promise<void> {
   // --- Usuarios -------------------------------------------------------------
@@ -104,4 +107,11 @@ export async function inicializarBase(): Promise<void> {
       ]
     );
   }
+
+  // --- Mesas ----------------------------------------------------------------
+  // Va al final: en un volumen creado antes de la tabla `mesas` falla sólo
+  // esto, y los usuarios y el catálogo quedan cargados igual.
+  await db.query('INSERT INTO mesas (numero) SELECT unnest($1::int[]) ON CONFLICT (numero) DO NOTHING', [
+    MESAS_INICIALES,
+  ]);
 }
