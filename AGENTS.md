@@ -122,6 +122,9 @@ test que la cubre.
 | `TOO_MANY_REQUESTS` | Se pasó el límite de intentos |
 | `INTERNAL_SERVER_ERROR` | Error inesperado: mensaje genérico, sin detalles |
 
+Una consulta que no cumple el esquema la rechaza el motor antes de ejecutarla,
+con `GRAPHQL_VALIDATION_FAILED`: ese código no lo arma nuestro código.
+
 Decisiones del grupo sobre lo que el enunciado no define: `pedido(id)` y
 `producto(id)` con un id que no existe devuelven `null`; una mutación sobre un
 id que no existe responde `NOT_FOUND`; cambiarse el propio rol responde
