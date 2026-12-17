@@ -1,6 +1,6 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
-import type { Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
+import type { Mesa, Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
 import { entero, errorDeValidacion, texto } from '../validacion';
 
 /** Topes de un pedido: lo que una mesa puede pedir de verdad. */
@@ -93,6 +93,70 @@ export async function crear(datos: NuevoPedido): Promise<PedidoConItems | null> 
   }
 
   return obtenerConItems(pedido.id);
+}
+
+/** Un renglón de un pedido de GraphQL, ya validado por el resolver. */
+export interface ItemNuevo {
+  productoId: string;
+  cantidad: number;
+}
+
+/** Pedido de GraphQL, ya validado por el resolver: `mesaId` ausente o null es para retirar. */
+export interface PedidoNuevo {
+  mesaId?: number | null;
+  items: ItemNuevo[];
+}
+
+/** El servicio no arma errores de GraphQL: avisa qué faltó y el resolver arma el error. */
+export type ResultadoCrear = { pedido: Pedido } | { falta: 'mesa' | 'producto' };
+
+/** Busca una mesa por id. */
+export async function obtenerMesa(id: number): Promise<Mesa | null> {
+  const { rows } = await db.query<Mesa>('SELECT * FROM mesas WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Crea un pedido de GraphQL: para una mesa del salón o para retirar.
+ * Si la mesa o algún producto (activo) no existe, no guarda nada.
+ */
+export async function crearEnMesa(datos: PedidoNuevo): Promise<ResultadoCrear> {
+  const mesaId = datos.mesaId ?? null;
+  if (mesaId !== null && !(await obtenerMesa(mesaId))) return { falta: 'mesa' };
+
+  const ids = [...new Set(datos.items.map((item) => Number(item.productoId)))];
+  const { rows: productos } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE id = ANY($1::int[]) AND activo = true',
+    [ids]
+  );
+  const porId = new Map(productos.map((producto) => [producto.id, producto]));
+
+  const filas: { productoId: number; cantidad: number; precioUnitario: number }[] = [];
+  for (const item of datos.items) {
+    const producto = porId.get(Number(item.productoId));
+    if (!producto) return { falta: 'producto' };
+    filas.push({ productoId: producto.id, cantidad: item.cantidad, precioUnitario: calcularPrecio(producto) });
+  }
+
+  const total = filas.reduce((acc, fila) => acc + fila.precioUnitario * fila.cantidad, 0);
+
+  const { rows } = await db.query<Pedido>(
+    `INSERT INTO pedidos (mesa_id, estado, total)
+     VALUES ($1, 'abierto', $2)
+     RETURNING *`,
+    [mesaId, total]
+  );
+  const pedido = rows[0];
+
+  for (const fila of filas) {
+    await db.query(
+      `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
+       VALUES ($1, $2, $3, $4)`,
+      [pedido.id, fila.productoId, fila.cantidad, fila.precioUnitario]
+    );
+  }
+
+  return { pedido };
 }
 
 /** Busca un producto por id (helper interno). */

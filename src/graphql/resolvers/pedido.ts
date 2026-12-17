@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import * as pedidos from '../../services/pedidos.service';
+import { errorDeEntrada, validar } from '../errores';
 import type { Resolvers } from '../tipos.generados';
 
 const MAX_ITEMS = 20;
@@ -34,4 +36,16 @@ export const esquemaNuevoPedido = z.object({
 });
 
 /** Pedido e ItemPedido: pedido, pedidos, crearPedido y cambiarEstadoPedido. */
-export const resolversDePedido: Resolvers = {};
+export const resolversDePedido: Resolvers = {
+  Mutation: {
+    // Sin control de rol: el sitio no tiene login y cualquiera puede pedir.
+    crearPedido: async (_padre, { input }) => {
+      const datos = validar(esquemaNuevoPedido, input);
+      const resultado = await pedidos.crearEnMesa(datos);
+      if ('falta' in resultado) {
+        throw errorDeEntrada(resultado.falta === 'mesa' ? 'La mesa no existe.' : MENSAJE_PRODUCTO);
+      }
+      return resultado.pedido;
+    },
+  },
+};
