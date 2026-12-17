@@ -47,7 +47,10 @@ afterAll(async () => {
 beforeEach(() => {
   vi.mocked(calcularPrecio).mockReset().mockImplementation(real.calcularPrecio);
   // Las filas no traen precio a propósito; el tipo del servicio dice lo contrario.
-  vi.mocked(catalogo.listar).mockResolvedValue(FILAS as ProductoConPrecio[]);
+  // Como el servicio real, corta en `limite`: el resolver no recorta nada.
+  vi.mocked(catalogo.listar).mockImplementation(
+    async (filtros) => FILAS.slice(0, filtros?.limite) as ProductoConPrecio[]
+  );
   vi.mocked(catalogo.obtener).mockImplementation(
     async (id) => (FILAS.find((f) => String(f.id) === String(id)) ?? null) as ProductoConPrecio | null
   );
