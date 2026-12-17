@@ -1,6 +1,6 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
-import type { Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
+import type { Mesa, Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
 import { entero, errorDeValidacion, texto } from '../validacion';
 
 /** Topes de un pedido: lo que una mesa puede pedir de verdad. */
@@ -93,6 +93,118 @@ export async function crear(datos: NuevoPedido): Promise<PedidoConItems | null> 
   }
 
   return obtenerConItems(pedido.id);
+}
+
+/** Un renglón de un pedido de GraphQL, ya validado por el resolver. */
+export interface ItemNuevo {
+  productoId: string;
+  cantidad: number;
+}
+
+/** Pedido de GraphQL, ya validado por el resolver: `mesaId` ausente o null es para retirar. */
+export interface PedidoNuevo {
+  mesaId?: number | null;
+  items: ItemNuevo[];
+}
+
+/** El servicio no arma errores de GraphQL: avisa qué faltó y el resolver arma el error. */
+export type ResultadoCrear = { pedido: Pedido } | { falta: 'mesa' | 'producto' };
+
+/** Busca una mesa por id. */
+export async function obtenerMesa(id: number): Promise<Mesa | null> {
+  const { rows } = await db.query<Mesa>('SELECT * FROM mesas WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Crea un pedido de GraphQL: para una mesa del salón o para retirar.
+ * Si la mesa o algún producto (activo) no existe, no guarda nada.
+ */
+export async function crearEnMesa(datos: PedidoNuevo): Promise<ResultadoCrear> {
+  const mesaId = datos.mesaId ?? null;
+  if (mesaId !== null && !(await obtenerMesa(mesaId))) return { falta: 'mesa' };
+
+  const ids = [...new Set(datos.items.map((item) => Number(item.productoId)))];
+  const { rows: productos } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE id = ANY($1::int[]) AND activo = true',
+    [ids]
+  );
+  const porId = new Map(productos.map((producto) => [producto.id, producto]));
+
+  const filas: { productoId: number; cantidad: number; precioUnitario: number }[] = [];
+  for (const item of datos.items) {
+    const producto = porId.get(Number(item.productoId));
+    if (!producto) return { falta: 'producto' };
+    filas.push({ productoId: producto.id, cantidad: item.cantidad, precioUnitario: calcularPrecio(producto) });
+  }
+
+  const total = filas.reduce((acc, fila) => acc + fila.precioUnitario * fila.cantidad, 0);
+
+  const { rows } = await db.query<Pedido>(
+    `INSERT INTO pedidos (mesa_id, estado, total)
+     VALUES ($1, 'abierto', $2)
+     RETURNING *`,
+    [mesaId, total]
+  );
+  const pedido = rows[0];
+
+  for (const fila of filas) {
+    await db.query(
+      `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
+       VALUES ($1, $2, $3, $4)`,
+      [pedido.id, fila.productoId, fila.cantidad, fila.precioUnitario]
+    );
+  }
+
+  return { pedido };
+}
+
+/** Un id que no es un entero de la base es un pedido que no existe: no hace falta consultar. */
+function esIdValido(id: Id): boolean {
+  return /^\d{1,9}$/.test(String(id));
+}
+
+/** Devuelve la fila del pedido, o null si no existe o el id no es un número. */
+export async function obtener(id: Id): Promise<Pedido | null> {
+  if (!esIdValido(id)) return null;
+  const { rows } = await db.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+/** Los ítems de un pedido, en el orden en que se cargaron. */
+export async function itemsDe(pedidoId: number): Promise<PedidoItem[]> {
+  const { rows } = await db.query<PedidoItem>(
+    `SELECT pi.*, pr.nombre AS producto_nombre
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pi.pedido_id = $1
+      ORDER BY pi.id`,
+    [pedidoId]
+  );
+  return rows;
+}
+
+/** El producto de un ítem, aunque esté dado de baja: un pedido viejo muestra lo que se pidió. */
+export async function productoDeItem(productoId: number): Promise<Producto | null> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);
+  return rows[0] ?? null;
+}
+
+export interface FiltrosDeMesa {
+  estado?: string | null;
+  limite: number;
+}
+
+/** Los pedidos de una mesa, los más nuevos primero. */
+export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDeMesa): Promise<Pedido[]> {
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos
+      WHERE mesa_id = $1 AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id DESC
+      LIMIT $3`,
+    [mesaId, estado ?? null, limite]
+  );
+  return rows;
 }
 
 /** Busca un producto por id (helper interno). */

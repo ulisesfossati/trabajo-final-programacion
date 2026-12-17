@@ -42,10 +42,10 @@ En `src/graphql/resolvers/pedido.ts`:
 - `Pedido.creadoEn`: `creado_en` en ISO 8601.
 - `ItemPedido.producto`: `pedidos.productoDeItem(item.producto_id)`, aunque el producto esté dado de baja.
 - `ItemPedido.subtotal`: `precio_unitario × cantidad`, entero.
+- `Pedido.mesa`: `null` si `mesa_id` es `null`; si no, `pedidos.obtenerMesa(mesa_id)`. Va en este archivo y no en `mesa.ts`: `resolvers/index.ts` junta campo por campo sólo `Query` y `Mutation`, y un segundo `Pedido` en otro archivo pisaría al primero.
 
 En `src/graphql/resolvers/mesa.ts`:
 
-- `Pedido.mesa`: `null` si `mesa_id` es `null`; si no, `pedidos.mesa(mesa_id)`.
 - `Mesa.pedidos(estado, limit)`: valida `limit` con Zod y llama a `pedidos.listarDeMesa(mesa.id, { estado, limite })`. El control de rol lo agrega `specs/030`.
 
 ### Servicios
@@ -55,7 +55,7 @@ En `src/graphql/resolvers/mesa.ts`:
 - `obtener(id)`: la fila del pedido o `null`. Un id que no es entero devuelve `null` sin consultar la base.
 - `itemsDe(pedidoId)`: los ítems del pedido, en el orden en que se cargaron.
 - `productoDeItem(productoId)`: la fila del producto, activo o no.
-- `mesa(id)`: la fila de la mesa o `null`.
+- `obtenerMesa(id)`: la fila de la mesa o `null` (la agrega `specs/004`).
 - `listarDeMesa(mesaId, { estado, limite })`: los pedidos de la mesa, los más nuevos primero.
 
 ### Loaders
@@ -83,8 +83,8 @@ pedido que no existe.
 ## Archivos
 
 ```text
-src/graphql/resolvers/pedido.ts        pedido(id), Pedido e ItemPedido
-src/graphql/resolvers/mesa.ts          Pedido.mesa y Mesa.pedidos
-src/services/pedidos.service.ts        obtener, itemsDe, productoDeItem, mesa y listarDeMesa
+src/graphql/resolvers/pedido.ts        pedido(id), Pedido (con Pedido.mesa) e ItemPedido
+src/graphql/resolvers/mesa.ts          Mesa.pedidos
+src/services/pedidos.service.ts        obtener, itemsDe, productoDeItem y listarDeMesa
 tests/graphql/seguir-pedido.test.ts    pedido(id) con contexto anónimo
 ```

@@ -25,7 +25,7 @@ Commit: `test: seguir pedido (rojo)`.
 Commit: `feat: seguir pedido (verde)`.
 
 - [ ] T005 [CA-1 a CA-3, CA-6] `obtener`, `itemsDe` y `productoDeItem` en el servicio; `Query.pedido`, `Pedido` e `ItemPedido` en `resolvers/pedido.ts` · pone en verde T001 y T002
-- [ ] T006 [CA-4, CA-5, CA-7 a CA-9] `mesa` y `listarDeMesa` en el servicio; `Pedido.mesa` y `Mesa.pedidos` en `resolvers/mesa.ts` · pone en verde T003 y T004
+- [ ] T006 [CA-4, CA-5, CA-7 a CA-9] `listarDeMesa` en el servicio; `Pedido.mesa` en `resolvers/pedido.ts` y `Mesa.pedidos` en `resolvers/mesa.ts` · pone en verde T003 y T004
 
 ## Fase 3: cierre
 
