@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { NOTAS_ORIGEN } from '../../catalogo';
+import { NOTAS_ORIGEN, calcularPrecio } from '../../catalogo';
 import * as catalogo from '../../services/catalogo.service';
 import type { Variedad } from '../../tipos';
 import { ENUMS } from '../enums';
@@ -59,5 +59,7 @@ export const resolversDeProducto: Resolvers = {
     tamanio: (producto) => producto.tamano,
     gramosCafe: (producto) => producto.gramos,
     variedad: (producto) => (producto.variedad ? variedad(producto.variedad) : null),
+    // Se resuelve en el campo para que valga lo mismo por cualquier camino que llegue a un Producto.
+    precio: (producto) => calcularPrecio(producto),
   },
 };
