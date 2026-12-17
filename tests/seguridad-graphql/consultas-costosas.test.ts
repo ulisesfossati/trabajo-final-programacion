@@ -10,7 +10,7 @@ import { COLA_DE_LA_BARRA, MENU_DEL_SITIO } from './consultas-del-sitio';
 /** Falla 28: consultas costosas (specs/028-consultas-costosas). */
 
 const MENSAJE_COSTO = 'La consulta es demasiado costosa. Pedí menos campos o listas más chicas.';
-const MENSAJE_LIMITE = 'El límite de una lista debe estar entre 1 y 50.';
+const MENSAJE_LIMITE = 'El límite debe estar entre 1 y 50.';
 
 // 1 + 50 × (items 61 + mesa 52) = 5651
 const DEMASIADO_CARA = `
