@@ -62,10 +62,19 @@ export interface Sesion {
   expiraEn: number | null;
 }
 
+/** Fila de la tabla `mesas`. */
+export interface Mesa {
+  id: number;
+  numero: number;
+}
+
 /** Fila de la tabla `pedidos`. */
 export interface Pedido {
   id: number;
+  /** Texto de la API REST; se borra cuando la API REST deje de existir. */
   mesa: string | null;
+  /** `null`: para retirar en la barra. */
+  mesa_id: number | null;
   cliente: string | null;
   estado: string;
   total: Numerico;

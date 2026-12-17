@@ -1,0 +1,102 @@
+# Esquema de la API de Cafetería Origen: única fuente de verdad.
+# Después de cambiarlo: npm run codegen.
+# Lo que no está en el esquema de referencia del enunciado lleva «# agregado».
+
+enum TipoProducto { EXPRESO FILTRADO PASTELERIA }
+enum EstadoPedido { PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
+enum Rol { ADMIN BARISTA MOZO CLIENTE }
+
+type Variedad { nombre: String! descripcion: String! }
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  descripcion: String!        # agregado: lo muestra el menú
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precio: Int!                # resultado de calcularPrecio(), en pesos
+}
+
+type ItemPedido { producto: Producto! cantidad: Int! subtotal: Int! }
+
+type Mesa {
+  id: ID!
+  numero: Int!
+  pedidos(estado: EstadoPedido, limit: Int = 20): [Pedido!]!   # personal
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa                  # null = para retirar en la barra
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String!           # ISO 8601
+}
+
+type Resena { id: ID! autor: String! texto: String! puntaje: Int! creadaEn: String! }
+
+type Usuario {
+  id: ID!
+  usuario: String!
+  nombre: String              # agregado: lo muestra el panel
+  rol: Rol!
+}
+
+type ReporteOrigen { origen: String! unidades: Int! facturado: Int! }
+
+# agregado: resumen del panel (hoy son cuatro endpoints REST)
+type ProductoMasVendido { producto: Producto! unidades: Int! }
+type UnidadesPorTipo { tipo: TipoProducto! unidades: Int! }
+type ResumenDeVentas {
+  facturado: Int!
+  pedidos: Int!
+  ticketPromedio: Int!
+  masVendido: ProductoMasVendido
+  unidadesPorTipo: [UnidadesPorTipo!]!
+}
+
+input FiltroProductos { tipo: TipoProducto origen: String texto: String precioMax: Int }
+input ItemPedidoInput { productoId: ID! cantidad: Int! }
+input NuevoPedidoInput { mesaId: Int items: [ItemPedidoInput!]! }
+
+# agregado: alta y edición de productos del panel
+input ProductoInput {
+  nombre: String!
+  tipo: TipoProducto!
+  origen: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: Int!
+  descripcion: String
+}
+
+type Query {
+  productos(filtro: FiltroProductos, limit: Int = 20): [Producto!]!
+  producto(id: ID!): Producto
+  variedades: [Variedad!]!                                                    # agregado
+  pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 20): [Pedido!]!     # BARISTA, MOZO, ADMIN
+  resenas(limit: Int = 20): [Resena!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!           # ADMIN
+  resumenDeVentas: ResumenDeVentas!                                           # ADMIN, agregado
+  usuarios(limit: Int = 20): [Usuario!]!                                      # ADMIN
+  yo: Usuario
+}
+
+type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!                # BARISTA, ADMIN
+  crearResena(texto: String!, puntaje: Int!): Resena!                         # usuario logueado
+  eliminarResena(id: ID!): Resena!                                            # ADMIN, agregado
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario!                             # ADMIN
+  cambiarContrasena(nueva: String!): Boolean!                                 # ADMIN, agregado
+  crearProducto(input: ProductoInput!): Producto!                             # ADMIN, agregado
+  actualizarProducto(id: ID!, input: ProductoInput!): Producto!               # ADMIN, agregado
+  eliminarProducto(id: ID!): Producto!                                        # ADMIN, agregado
+  probarConexion(host: String!): Boolean!                                     # ADMIN
+}
