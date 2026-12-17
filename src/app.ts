@@ -14,6 +14,7 @@ import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
 import { crearContexto } from './graphql/contexto';
+import { unaSolaOperacion } from './graphql/peticion';
 import { crearServidor } from './graphql/servidor';
 
 const app = express();
@@ -92,7 +93,7 @@ app.use('/api', rutaNoEncontrada);
 // plano y, si no pudiera, responde con error a cada petición a /graphql.
 const servidorGraphql = crearServidor();
 servidorGraphql.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();
-app.use('/graphql', expressMiddleware(servidorGraphql, { context: crearContexto }));
+app.use('/graphql', unaSolaOperacion, expressMiddleware(servidorGraphql, { context: crearContexto }));
 
 app.use(manejadorErrores);
 

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ApolloServer } from '@apollo/server';
+import { ApolloServer, type ApolloServerOptions } from '@apollo/server';
 
 import type { Contexto } from './contexto';
 import { armarResolvers } from './resolvers';
@@ -12,13 +12,21 @@ export function leerEsquema(entorno = process.env.NODE_ENV): string[] {
   return archivos.map((archivo) => fs.readFileSync(path.join(__dirname, archivo), 'utf8'));
 }
 
-/** Se usa en app.ts y en los tests de resolvers (executeOperation). */
-export function crearServidor(entorno = process.env.NODE_ENV): ApolloServer<Contexto> {
-  return new ApolloServer<Contexto>({
+/** Las opciones de Apollo, separadas para que un test pueda leerlas. */
+export function opcionesDeApollo(entorno = process.env.NODE_ENV): ApolloServerOptions<Contexto> {
+  return {
     typeDefs: leerEsquema(entorno),
     resolvers: armarResolvers(entorno),
     csrfPrevention: true,
+    // Falla 29: es el valor por defecto de Apollo 4, pero se escribe para que
+    // activarlo "para probar" sea un cambio visible y lo detecte un test.
+    allowBatchedHttpRequests: false,
     validationRules: reglasDeValidacion,
     formatError: formatearError,
-  });
+  };
+}
+
+/** Se usa en app.ts y en los tests de resolvers (executeOperation). */
+export function crearServidor(entorno = process.env.NODE_ENV): ApolloServer<Contexto> {
+  return new ApolloServer<Contexto>(opcionesDeApollo(entorno));
 }
