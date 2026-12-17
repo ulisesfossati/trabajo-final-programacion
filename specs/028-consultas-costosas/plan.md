@@ -42,7 +42,7 @@ En `src/graphql/seguridad.ts`, bloque de la falla 28:
 
 ### Plugin
 
-- `limitarCosto`: plugin con `requestDidStart → didResolveOperation`. Si hay `limit` fuera de rango lanza `errorDeEntrada('El límite de una lista debe estar entre 1 y 50.')`; si el costo pasa el tope, `demasiadosIntentos('La consulta es demasiado costosa. …')`. A los dos les pone HTTP 400: sin eso Apollo responde 500 a un error lanzado en un plugin.
+- `limitarCosto`: plugin con `requestDidStart → didResolveOperation`. Si hay `limit` fuera de rango lanza `errorDeEntrada('El límite debe estar entre 1 y 50.')`; si el costo pasa el tope, `demasiadosIntentos('La consulta es demasiado costosa. …')`. A los dos les pone HTTP 400: sin eso Apollo responde 500 a un error lanzado en un plugin.
 - `pluginsDeSeguridad = [limitarCosto]`, registrado en `crearServidor` (`src/graphql/servidor.ts`).
 
 ### Riesgos de seguridad
