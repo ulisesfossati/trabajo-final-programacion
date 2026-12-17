@@ -73,6 +73,115 @@ queda y resuelve con `{ url, bytes }`.
 
 ### Esquema final
 
+Copia de `src/graphql/schema.graphql`, que es la fuente de verdad. Los
+comentarios `# agregado` marcan lo que no está en el esquema de referencia del
+enunciado.
+
+```graphql
+# Esquema de la API de Cafetería Origen: única fuente de verdad.
+# Después de cambiarlo: npm run codegen.
+# Lo que no está en el esquema de referencia del enunciado lleva «# agregado».
+
+enum TipoProducto { EXPRESO FILTRADO PASTELERIA }
+enum EstadoPedido { PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
+enum Rol { ADMIN BARISTA MOZO CLIENTE }
+
+type Variedad { nombre: String! descripcion: String! }
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  descripcion: String!        # agregado: lo muestra el menú
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precio: Int!                # resultado de calcularPrecio(), en pesos
+}
+
+type ItemPedido { producto: Producto! cantidad: Int! subtotal: Int! }
+
+type Mesa {
+  id: ID!
+  numero: Int!
+  pedidos(estado: EstadoPedido, limit: Int = 20): [Pedido!]!   # personal
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa                  # null = para retirar en la barra
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String!           # ISO 8601
+}
+
+type Resena { id: ID! autor: String! texto: String! puntaje: Int! creadaEn: String! }
+
+type Usuario {
+  id: ID!
+  usuario: String!
+  nombre: String              # agregado: lo muestra el panel
+  rol: Rol!
+}
+
+type ReporteOrigen { origen: String! unidades: Int! facturado: Int! }
+
+# agregado: resumen del panel (hoy son cuatro endpoints REST)
+type ProductoMasVendido { producto: Producto! unidades: Int! }
+type UnidadesPorTipo { tipo: TipoProducto! unidades: Int! }
+type ResumenDeVentas {
+  facturado: Int!
+  pedidos: Int!
+  ticketPromedio: Int!
+  masVendido: ProductoMasVendido
+  unidadesPorTipo: [UnidadesPorTipo!]!
+}
+
+input FiltroProductos { tipo: TipoProducto origen: String texto: String precioMax: Int }
+input ItemPedidoInput { productoId: ID! cantidad: Int! }
+input NuevoPedidoInput { mesaId: Int items: [ItemPedidoInput!]! }
+
+# agregado: alta y edición de productos del panel
+input ProductoInput {
+  nombre: String!
+  tipo: TipoProducto!
+  origen: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: Int!
+  descripcion: String
+}
+
+type Query {
+  productos(filtro: FiltroProductos, limit: Int = 20): [Producto!]!
+  producto(id: ID!): Producto
+  variedades: [Variedad!]!                                                    # agregado
+  pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 20): [Pedido!]!     # BARISTA, MOZO, ADMIN
+  resenas(limit: Int = 20): [Resena!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!           # ADMIN
+  resumenDeVentas: ResumenDeVentas!                                           # ADMIN, agregado
+  usuarios(limit: Int = 20): [Usuario!]!                                      # ADMIN
+  yo: Usuario
+}
+
+type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!                # BARISTA, ADMIN
+  crearResena(texto: String!, puntaje: Int!): Resena!                         # usuario logueado
+  eliminarResena(id: ID!): Resena!                                            # ADMIN, agregado
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario!                             # ADMIN
+  cambiarContrasena(nueva: String!): Boolean!                                 # ADMIN, agregado
+  crearProducto(input: ProductoInput!): Producto!                             # ADMIN, agregado
+  actualizarProducto(id: ID!, input: ProductoInput!): Producto!               # ADMIN, agregado
+  eliminarProducto(id: ID!): Producto!                                        # ADMIN, agregado
+  probarConexion(host: String!): Boolean!                                     # ADMIN
+}
+```
+
 ### Ejemplos de operaciones
 
 **Catálogo con filtros.** El catálogo es público: no hace falta iniciar sesión.
@@ -122,6 +231,22 @@ Una entrada inválida (un texto vacío, un `precioMax` negativo, un `limit` fuer
 de 1 a 50) responde `BAD_USER_INPUT` con un mensaje en castellano que nunca
 repite el valor recibido. `producto(id)` devuelve `null` si el producto no
 existe o está dado de baja.
+
+### Decisiones que el enunciado no define
+
+- `pedido(id)` y `producto(id)` con un id que no existe devuelven `null`.
+  `NOT_FOUND` es sólo para las mutaciones sobre un id que no existe.
+- Cambiarse el propio rol responde `FORBIDDEN`.
+- Un pedido con `mesa: null` es para retirar en la barra.
+- Límites de cada operación: profundidad de 6 niveles, hasta 5 alias, costo
+  de 5000 como máximo y `limit` de 20 por defecto y 50 como máximo en las
+  listas.
+- Límites de cada petición a `/graphql`: una sola operación (sin batching) y
+  un cuerpo de 100 KB como máximo.
+
+### Video
+
+Pendiente: el link se agrega cuando el video esté subido.
 
 ---
 
