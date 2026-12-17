@@ -1,6 +1,12 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Apollo carga graphql con require (CommonJS). Sin el alias, el código de los
+  // tests y de src/ recibiría la copia ESM: dos copias de graphql no se
+  // reconocen entre sí ("Cannot use GraphQLObjectType from another module").
+  resolve: {
+    alias: [{ find: /^graphql$/, replacement: 'graphql/index.js' }],
+  },
   test: {
     // Los tests del TP4 (tests/*.test.ts) usan node:test y se corren aparte.
     include: [
