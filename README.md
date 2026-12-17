@@ -75,6 +75,54 @@ queda y resuelve con `{ url, bytes }`.
 
 ### Ejemplos de operaciones
 
+**Catálogo con filtros.** El catálogo es público: no hace falta iniciar sesión.
+Todos los filtros son opcionales y se combinan entre sí; `origen` es el nombre
+exacto de la variedad y `texto` busca en el nombre y la descripción, sin
+distinguir mayúsculas. `limit` vale 20 si no se manda y acepta de 1 a 50.
+
+```graphql
+query Menu($filtro: FiltroProductos, $limit: Int) {
+  productos(filtro: $filtro, limit: $limit) {
+    id
+    nombre
+    tipo
+    tamanio
+    variedad { nombre }
+    precio
+  }
+}
+```
+
+```json
+{ "filtro": { "tipo": "EXPRESO", "origen": "Colombia", "precioMax": 8000 }, "limit": 10 }
+```
+
+Respuesta:
+
+```json
+{
+  "data": {
+    "productos": [
+      { "id": "4", "nombre": "Espresso Pocillo Colombia", "tipo": "EXPRESO", "tamanio": "Pocillo", "variedad": { "nombre": "Colombia" }, "precio": 5740 },
+      { "id": "5", "nombre": "Espresso Mediano Colombia", "tipo": "EXPRESO", "tamanio": "Mediano", "variedad": { "nombre": "Colombia" }, "precio": 7360 }
+    ]
+  }
+}
+```
+
+Con `curl`:
+
+```bash
+curl -s -X POST http://localhost:8080/graphql \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"{ productos(filtro: { tipo: EXPRESO, origen: \"Colombia\", precioMax: 8000 }) { nombre precio } }"}'
+```
+
+Una entrada inválida (un texto vacío, un `precioMax` negativo, un `limit` fuera
+de 1 a 50) responde `BAD_USER_INPUT` con un mensaje en castellano que nunca
+repite el valor recibido. `producto(id)` devuelve `null` si el producto no
+existe o está dado de baja.
+
 ---
 
 ## 1. Levantar el proyecto
