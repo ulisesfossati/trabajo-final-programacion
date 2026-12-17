@@ -240,3 +240,42 @@ describe('variedades', () => {
     ]);
   });
 });
+
+describe('precio', () => {
+  it('CA-1: el espresso mediano de colombia vale 7360', async () => {
+    const { data, errors } = await uno('5');
+
+    expect(errors).toBeUndefined();
+    expect(data?.producto?.nombre).toBe('Espresso Mediano Colombia');
+    expect(data?.producto?.precio).toBe(7360);
+  });
+
+  it('CA-2: la pasteleria vale su precio base', async () => {
+    const { data, errors } = await uno('19');
+
+    expect(errors).toBeUndefined();
+    expect(data?.producto?.nombre).toBe('Muffin de chocolate');
+    expect(data?.producto?.gramosCafe).toBeNull();
+    expect(data?.producto?.precio).toBe(2500);
+  });
+
+  it('CA-5: el precio es un entero en pesos', async () => {
+    const productos = await listar(undefined, 50);
+
+    expect(productos).toHaveLength(20);
+    for (const p of productos) {
+      expect(typeof p.precio).toBe('number');
+      expect(Number.isInteger(p.precio)).toBe(true);
+    }
+  });
+
+  it('CA-4: el precio es el mismo en productos y en producto(id)', async () => {
+    const productos = await listar(undefined, 50);
+
+    for (const p of productos) {
+      const { data, errors } = await uno(p.id);
+      expect(errors).toBeUndefined();
+      expect(data?.producto?.precio).toBe(p.precio);
+    }
+  });
+});
