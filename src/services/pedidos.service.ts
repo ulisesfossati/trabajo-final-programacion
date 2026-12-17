@@ -207,6 +207,21 @@ export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDe
   return rows;
 }
 
+/**
+ * Ciclo de un pedido, con los valores internos: a qué estados puede pasar cada
+ * uno. Entregado y cancelado no salen a ningún lado.
+ */
+const TRANSICIONES: Record<string, readonly string[]> = {
+  abierto: ['preparando', 'cancelado'],
+  preparando: ['listo'],
+  listo: ['entregado'],
+};
+
+/** Dice si un pedido puede pasar de un estado a otro. Función pura: no toca la base. */
+export function puedeCambiarEstado(desde: string, hacia: string): boolean {
+  return Object.hasOwn(TRANSICIONES, desde) && TRANSICIONES[desde].includes(hacia);
+}
+
 /** Busca un producto por id (helper interno). */
 async function buscarProducto(productoId: number): Promise<Producto> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [productoId]);
