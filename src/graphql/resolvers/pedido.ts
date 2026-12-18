@@ -74,15 +74,15 @@ export const resolversDePedido: Resolvers = {
 
   Pedido: {
     // null: el pedido es para retirar en la barra.
-    mesa: (pedido) => (pedido.mesa_id === null ? null : pedidos.obtenerMesa(pedido.mesa_id)),
-    items: (pedido) => pedidos.itemsDe(pedido.id),
+    mesa: (pedido, _args, ctx) => (pedido.mesa_id === null ? null : ctx.loaders.mesaPorId.load(pedido.mesa_id)),
+    items: (pedido, _args, ctx) => ctx.loaders.itemsPorPedido.load(pedido.id),
     total: (pedido) => pesos(pedido.total),
     creadoEn: (pedido) => new Date(pedido.creado_en).toISOString(),
   },
 
   ItemPedido: {
-    producto: async (item) => {
-      const producto = await pedidos.productoDeItem(item.producto_id);
+    producto: async (item, _args, ctx) => {
+      const producto = await ctx.loaders.productoPorId.load(item.producto_id);
       // La clave foránea garantiza que exista: si falta, es un error interno.
       if (!producto) throw new Error('Ítem sin producto.');
       return producto;
