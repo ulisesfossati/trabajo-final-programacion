@@ -6,11 +6,17 @@
 (function () {
   'use strict';
 
-  // Una sola consulta con dos alias: cada lista pide sólo lo que se muestra.
+  // Una sola consulta. Las dos primeras listas traen los 20 más viejos de cada
+  // estado con lo que se muestra; las otras dos sólo cuentan (hasta 50), para
+  // que un pedido que no entra en pantalla no pase desapercibido.
+  var MOSTRADOS = 20;
+  var CONTADOS = 50;
   var COLA_DE_LA_BARRA = [
     'query ColaDeLaBarra {',
     '  pendientes: pedidos(estado: PENDIENTE, limit: 20) { ...PedidoDeLaBarra }',
     '  enPreparacion: pedidos(estado: EN_PREPARACION, limit: 20) { ...PedidoDeLaBarra }',
+    '  totalPendientes: pedidos(estado: PENDIENTE, limit: 50) { id }',
+    '  totalEnPreparacion: pedidos(estado: EN_PREPARACION, limit: 50) { id }',
     '}',
     'fragment PedidoDeLaBarra on Pedido {',
     '  id',
@@ -118,14 +124,27 @@
     return crear('article', 'barra-pedido', hijos);
   }
 
-  function pintarLista(lista, contador, pedidos, vacioTexto) {
-    contador.textContent = String(pedidos.length);
-    reemplazar(lista, pedidos.length ? pedidos.map(tarjeta) : [crear('p', 'empty', vacioTexto)]);
+  /** El total de un estado: si llega al tope de lo que se cuenta, puede haber más. */
+  function textoDelTotal(total) {
+    return total >= CONTADOS ? CONTADOS + ' o más' : String(total);
+  }
+
+  function pintarLista(lista, contador, pedidos, total, vacioTexto) {
+    contador.textContent = textoDelTotal(total);
+    var hijos = pedidos.length ? pedidos.map(tarjeta) : [crear('p', 'empty', vacioTexto)];
+    if (total > pedidos.length) {
+      hijos.unshift(crear('p', 'form-feedback is-error',
+        'Se muestran los ' + MOSTRADOS + ' más viejos de ' + textoDelTotal(total) +
+        '. Los demás aparecen a medida que avancen estos.'));
+    }
+    reemplazar(lista, hijos);
   }
 
   function pintarCola(data) {
-    pintarLista($('#lista-pendientes'), $('#cantidad-pendientes'), data.pendientes, 'No hay pedidos pendientes.');
-    pintarLista($('#lista-en-preparacion'), $('#cantidad-en-preparacion'), data.enPreparacion, 'No hay pedidos en preparación.');
+    pintarLista($('#lista-pendientes'), $('#cantidad-pendientes'), data.pendientes,
+      data.totalPendientes.length, 'No hay pedidos pendientes.');
+    pintarLista($('#lista-en-preparacion'), $('#cantidad-en-preparacion'), data.enPreparacion,
+      data.totalEnPreparacion.length, 'No hay pedidos en preparación.');
     $('#cola-actualizada').textContent = 'Actualizada ' + hora(new Date().toISOString());
   }
 
