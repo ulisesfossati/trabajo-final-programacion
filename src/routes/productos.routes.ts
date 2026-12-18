@@ -17,7 +17,9 @@ const router = express.Router();
  */
 router.get('/', async (req, res, next) => {
   try {
-    const productos = await catalogo.listar(req.query as FiltrosCatalogo);
+    // precioMax y limite son de GraphQL: acá no se aceptan sin validar.
+    const { tipo, variedad, q } = req.query as FiltrosCatalogo;
+    const productos = await catalogo.listar({ tipo, variedad, q });
     res.json({
       productos,
       // Se devuelve el eco de los filtros: es el vector del XSS reflejado.
