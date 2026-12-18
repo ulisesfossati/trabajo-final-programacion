@@ -74,6 +74,8 @@ y el historial de git lo tiene que mostrar:
 
 1. `spec: <funcionalidad>`. La especificación, el plan y las tareas en `specs/NNN-nombre/`. Se aprueba en un PR revisado por otro integrante **antes** de escribir código.
 2. `test: <funcionalidad> (rojo)`. Los tests de los criterios, fallando. Cada test nombra su criterio: `CA-3: rechaza cantidad 0 con BAD_USER_INPUT`.
+   - El rojo es una entrega aparte. Se escriben los tests, se corren, se comprueba con `git status` que no hay cambios en `src/` y se commitean. Recién después se escribe el código. No vale escribir el código primero y sacarlo para conseguir el rojo: el historial mostraría un TDD que no pasó.
+   - Un test que pasa desde el rojo se justifica en el PR. Para comprobar que puede fallar, se rompe a propósito lo que cuida, sin commitear.
 3. `feat: <funcionalidad> (verde)`. La implementación que los pone en verde.
 4. `refactor: <funcionalidad>`, sólo si hace falta.
 
