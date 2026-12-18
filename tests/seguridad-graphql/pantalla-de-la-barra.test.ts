@@ -1,10 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import app from '../../src/app';
 import * as db from '../../src/db';
+import { crearEnMesa } from '../../src/services/pedidos.service';
+import { resetear, sembrar } from '../../src/services/entorno-test.service';
+import { barista } from '../graphql/ayudas';
+import { ejecutar, idDeProducto, MUFFIN } from '../graphql/ayudas-pedidos';
+import { COLA_DE_LA_BARRA } from './consultas-del-sitio';
 
 /** Falla 23 del TP4 (cabeceras) y XSS (5 y 7) en la pantalla de la barra. */
 
@@ -62,5 +67,46 @@ describe('Fallas 5 y 7: barra.js', () => {
     expect(js).toContain('mutation AvanzarPedido($id: ID!, $estado: EstadoPedido!)');
     // Nada se concatena dentro del texto de una operación.
     expect(js).not.toMatch(/(query|mutation) [A-Za-z]+[^']*' *\+/);
+  });
+});
+
+describe('la cola cuando hay mas de 20 pedidos', () => {
+  beforeAll(async () => {
+    await resetear();
+    await sembrar();
+    const muffin = await idDeProducto(MUFFIN);
+    for (let i = 0; i < 25; i++) {
+      await crearEnMesa({ items: [{ productoId: muffin, cantidad: 1 }] });
+    }
+  });
+
+  it('barra.js usa la misma consulta que se prueba contra los limites', () => {
+    const js = leer('js/barra.js');
+    const lineas = COLA_DE_LA_BARRA.split('\n').map((linea) => linea.trim()).filter(Boolean);
+    for (const linea of lineas) {
+      expect(js, `barra.js no tiene: ${linea}`).toContain(linea);
+    }
+  });
+
+  it('muestra los 20 mas viejos pero cuenta todos los pendientes', async () => {
+    const respuesta = await ejecutar<{ pendientes: { id: string }[]; totalPendientes: { id: string }[] }>(
+      COLA_DE_LA_BARRA,
+      {},
+      barista()
+    );
+
+    expect(respuesta.errors).toBeUndefined();
+    expect(respuesta.data?.pendientes).toHaveLength(20);
+    expect(respuesta.data?.totalPendientes).toHaveLength(25);
+    // En orden de llegada: los que no se ven son los más nuevos.
+    const ids = respuesta.data?.pendientes.map((p) => Number(p.id)) ?? [];
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it('avisa cuando hay mas pedidos de los que se ven', () => {
+    const js = leer('js/barra.js');
+    expect(js).toContain('totalPendientes');
+    expect(js).toContain('totalEnPreparacion');
+    expect(js).toContain('Se muestran los');
   });
 });
