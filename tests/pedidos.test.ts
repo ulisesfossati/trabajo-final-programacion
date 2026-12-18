@@ -1,13 +1,12 @@
-import { test, before, describe } from 'node:test';
-import assert from 'node:assert/strict';
+import { it, beforeAll, describe, expect } from 'vitest';
 import { agente, prepararBase, postConToken, patchConToken, productoPorNombre } from './helpers';
 
 describe('Pedidos', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  test('POST /api/pedidos calcula el total del pedido', async () => {
+  it('POST /api/pedidos calcula el total del pedido', async () => {
     const espresso = await productoPorNombre('Espresso Pocillo Colombia'); // $5740
     const muffin = await productoPorNombre('Muffin de chocolate'); // $2500
 
@@ -20,16 +19,16 @@ describe('Pedidos', () => {
       ],
     });
 
-    assert.equal(res.status, 201);
-    assert.equal(res.body.mesa, '3');
-    assert.equal(res.body.cliente, 'Ana');
-    assert.equal(res.body.estado, 'abierto');
+    expect(res.status).toBe(201);
+    expect(res.body.mesa).toBe('3');
+    expect(res.body.cliente).toBe('Ana');
+    expect(res.body.estado).toBe('abierto');
     // 5740 x 2 + 2500 x 1 = 13980
-    assert.equal(Number(res.body.total), 13980);
-    assert.equal(res.body.items.length, 2);
+    expect(Number(res.body.total)).toBe(13980);
+    expect(res.body.items.length).toBe(2);
   });
 
-  test('el total es la suma de calcularPrecio() por cantidad', async () => {
+  it('el total es la suma de calcularPrecio() por cantidad', async () => {
     const filtrado = await productoPorNombre('Filtrado Taza grande Brasil'); // $6700
 
     const res = await postConToken(agente(), '/api/pedidos', {
@@ -38,18 +37,18 @@ describe('Pedidos', () => {
       items: [{ productoId: filtrado.id, cantidad: 3 }],
     });
 
-    assert.equal(res.status, 201);
-    assert.equal(Number(res.body.total), 6700 * 3);
+    expect(res.status).toBe(201);
+    expect(Number(res.body.total)).toBe(6700 * 3);
   });
 
-  test('GET /api/pedidos lista los pedidos de todas las mesas', async () => {
+  it('GET /api/pedidos lista los pedidos de todas las mesas', async () => {
     const res = await agente().get('/api/pedidos');
-    assert.equal(res.status, 200);
-    assert.ok(Array.isArray(res.body.pedidos));
-    assert.ok(res.body.pedidos.length >= 2);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.pedidos)).toBe(true);
+    expect(res.body.pedidos.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('GET /api/pedidos/:id devuelve el pedido con sus items', async () => {
+  it('GET /api/pedidos/:id devuelve el pedido con sus items', async () => {
     const etiopia = await productoPorNombre('Espresso Taza grande Etiopía'); // $11140
 
     const creado = await postConToken(agente(), '/api/pedidos', {
@@ -59,13 +58,13 @@ describe('Pedidos', () => {
     });
 
     const res = await agente().get(`/api/pedidos/${creado.body.id}`);
-    assert.equal(res.status, 200);
-    assert.equal(res.body.cliente, 'Caro');
-    assert.equal(res.body.items.length, 1);
-    assert.equal(Number(res.body.total), 11140);
+    expect(res.status).toBe(200);
+    expect(res.body.cliente).toBe('Caro');
+    expect(res.body.items.length).toBe(1);
+    expect(Number(res.body.total)).toBe(11140);
   });
 
-  test('el estado de un pedido se puede actualizar', async () => {
+  it('el estado de un pedido se puede actualizar', async () => {
     const colombia = await productoPorNombre('Espresso Pocillo Colombia');
 
     const creado = await postConToken(agente(), '/api/pedidos', {
@@ -78,7 +77,7 @@ describe('Pedidos', () => {
       estado: 'preparando',
     });
 
-    assert.equal(res.status, 200);
-    assert.equal(res.body.estado, 'preparando');
+    expect(res.status).toBe(200);
+    expect(res.body.estado).toBe('preparando');
   });
 });
