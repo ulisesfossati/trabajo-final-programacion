@@ -45,3 +45,8 @@ Commit: `feat: base graphql (verde)`.
 - [ ] T017 [CA-18] Correr `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run typecheck` dentro del contenedor recién construido
 - [ ] T018 [P] `tests/graphql/ayudas.ts`: contextos de anónimo, cliente, barista y admin para los tests de resolvers de todo el grupo
 - [ ] T019 [P] Esqueletos de `SEGURIDAD-GRAPHQL.md` (un título por falla, de la 25 a la 32) y del `README.md` (cómo levantar, niveles de tests, esquema y ejemplos)
+
+## Fase 4: aviso de Apollo 4 (agregada el 19/12)
+
+- [ ] T020 [CA-19, CA-20] Tests en rojo, commit `test: get a /graphql solo con json (rojo)` · `tests/seguridad-graphql/get-con-content-type.test.ts` › `CA-19: un get con content-type message/http responde 415`, `CA-19: un get con text/plain responde 415`, `CA-20: un get con application/json responde la consulta`
+- [ ] T021 [CA-19, CA-20] `soloJsonEnGet` en `src/graphql/peticion.ts` y montarlo en `src/app.ts` antes de `unaSolaOperacion`, commit `feat: get a /graphql solo con json (verde)` · pone en verde T020
