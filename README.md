@@ -268,7 +268,7 @@ docker compose up -d --build
 |---|---|
 | Sitio web | http://localhost:8080 |
 | Panel de administración | http://localhost:8080/admin.html |
-| API | http://localhost:8080/api |
+| API GraphQL | `POST` http://localhost:8080/graphql |
 | Healthcheck | http://localhost:8080/api/salud |
 
 > **Si el puerto 8080 está ocupado** (es muy común en máquinas con varios
@@ -294,30 +294,25 @@ se edita con el IDE y el contenedor toma los cambios al reiniciar:
 docker compose restart app
 ```
 
+`package.json` no está montado: si cambia una dependencia o un script, hay que
+reconstruir la imagen con `docker compose up -d --build`.
+
 ### Correr los tests
 
-Hay **dos baterías**, y conviene entender la diferencia:
+Los niveles y sus comandos están en la tabla de
+[Trabajo final](#trabajo-final-api-graphql). Dónde vive cada uno:
 
-| Comando | Qué mide | Al empezar | Al terminar |
-|---|---|---|---|
-| `npm test` | **Funcional**: el negocio (catálogo, pedidos, login, reportes) | ✔ en verde | ✔ en verde |
-| `npm run test:seguridad` | **Seguridad**: comprueba que las fallas estén corregidas | ✘ en rojo | ✔ en verde |
-| `npm run test:todo` | Las dos juntas | — | — |
+| Carpeta | Qué prueba | Comando |
+|---|---|---|
+| `tests/unitarios/` | Funciones sueltas, sin base: Zod, permisos, errores, precio, transiciones, reglas de profundidad y costo | `npm test` |
+| `tests/graphql/` | Resolvers e integración contra la base, con `executeOperation` o Supertest | `npm test` |
+| `tests/{productos,pedidos,auth,reportes}.test.ts` | Los tests funcionales del TP4, por las rutas REST, hasta que se borren | `npm test` |
+| `tests/seguridad-graphql/` | La batería del TP4 por `/graphql` y los tests de las fallas nuevas (25 a 32) | `npm run test:seguridad` |
+| `tests/seguridad*` | La batería de seguridad del TP4, por las rutas REST | `npm run test:seguridad` |
 
-```bash
-docker compose exec app npm test              # tests funcionales
-docker compose exec app npm run test:seguridad # batería de seguridad
-docker compose exec app npm run test:todo      # todo junto
-```
-
-> **La batería funcional** describe el comportamiento del negocio. Debe quedar
-> **en verde antes de las correcciones y en verde después** (los helpers ya
-> buscan el token anti-CSRF si existe, así que el token no los rompe).
->
-> **La batería de seguridad** (`tests/seguridad*.test.ts`) es la que comprueba que
-> las vulnerabilidades estén **solucionadas**: al principio falla casi entera,
-> porque el proyecto es vulnerable a propósito. Cada test que falla dice **qué
-> corregir y en qué archivo**. Es la **rúbrica automática** del práctico.
+Los tests nuevos nombran el criterio de su spec (`CA-3: …`), así se puede ir
+de `specs/NNN-nombre/spec.md` a su test y al revés. Las dos baterías tienen que
+estar en verde en `main`: un test de seguridad en rojo es una falla abierta.
 
 ### Correr la checklist de seguridad
 
@@ -381,6 +376,10 @@ cafeteria-origen/
 ---
 
 ## 4. API
+
+La API es `POST /graphql`: el esquema final y los ejemplos de las operaciones
+están en [Trabajo final](#trabajo-final-api-graphql). Hasta que termine la
+migración siguen andando las rutas REST del TP4:
 
 | Método | Ruta | Descripción |
 |---|---|---|
