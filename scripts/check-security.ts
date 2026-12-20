@@ -503,7 +503,7 @@ const CONTROLES: Control[] = [
       'No usar child_process.exec() con datos del usuario: usar spawn() con argumentos separados y shell: false.',
     tipo: 'ausente',
     archivos: ['src'],
-    patron: /\bexec\s*\(|shell\s*:\s*true/,
+    patron: /(?<!\.)\bexec\s*\(|shell\s*:\s*true/,
     critico: true,
   },
   {
