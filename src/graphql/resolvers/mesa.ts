@@ -1,4 +1,5 @@
 import { validar } from '../errores';
+import { requiereRol } from '../permisos';
 import type { Resolvers } from '../tipos.generados';
 import { esquemaLimite } from './pedido';
 
@@ -9,6 +10,7 @@ import { esquemaLimite } from './pedido';
 export const resolversDeMesa: Resolvers = {
   Mesa: {
     pedidos: async (mesa, { estado, limit }, ctx) => {
+      requiereRol(ctx, 'barista', 'mozo', 'admin');
       const limite = validar(esquemaLimite, limit ?? 20);
       // El loader trae hasta 50 por mesa para todas las mesas juntas; cada una recorta a su limit.
       const deLaMesa = await ctx.loaders.pedidosDeMesa.load({ mesaId: mesa.id, estado });
