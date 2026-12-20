@@ -8,7 +8,7 @@
 
   var RUTA_GRAPHQL = '/graphql';
   // La subida de imágenes sigue siendo REST: GraphQL no transporta archivos.
-  var RUTA_IMAGENES = '/api/admin/subir-archivo';
+  var RUTA_IMAGENES = '/api/admin/imagenes';
   var RUTA_TOKEN_CSRF = '/api/csrf-token';
 
   // La ruta REST avisa el error con el estado HTTP: se traduce al código de GraphQL.
