@@ -122,9 +122,9 @@
       <div class="filters">
         <div class="chips" role="group" aria-label="Filtrar por tipo">
           <button class="chip is-active" data-tipo="">Todo</button>
-          <button class="chip" data-tipo="espresso">Espresso</button>
-          <button class="chip" data-tipo="filtrado">Filtrado</button>
-          <button class="chip" data-tipo="pasteleria">Pastelería</button>
+          <button class="chip" data-tipo="EXPRESO">Espresso</button>
+          <button class="chip" data-tipo="FILTRADO">Filtrado</button>
+          <button class="chip" data-tipo="PASTELERIA">Pastelería</button>
         </div>
         <div class="filter-fields">
           <label class="field">
@@ -170,16 +170,24 @@
 
         <form class="card form-card" id="form-pedido" novalidate>
           <h3>Datos del pedido</h3>
-          <div class="grid-2">
-            <label class="field">
-              <span>Mesa</span>
-              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
-            </label>
-            <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
-            </label>
-          </div>
+          <label class="field">
+            <span>¿Dónde lo servimos?</span>
+            <select id="pedido-mesa" name="mesa">
+                <option value="">Para retirar en la barra</option>
+                <option value="1">Mesa 1</option>
+                <option value="2">Mesa 2</option>
+                <option value="3">Mesa 3</option>
+                <option value="4">Mesa 4</option>
+                <option value="5">Mesa 5</option>
+                <option value="6">Mesa 6</option>
+                <option value="7">Mesa 7</option>
+                <option value="8">Mesa 8</option>
+                <option value="9">Mesa 9</option>
+                <option value="10">Mesa 10</option>
+                <option value="11">Mesa 11</option>
+                <option value="12">Mesa 12</option>
+            </select>
+          </label>
           <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
           <p class="form-feedback" id="pedido-feedback"></p>
         </form>
