@@ -8,11 +8,19 @@ una se observa a mano en localhost, se corrige y se cubre con un test de
 
 ### Qué es
 
+La introspección de GraphQL (`__schema`, `__type`) permite consultar la estructura completa de la API desde el propio endpoint: tipos, campos, argumentos, enums, queries y mutaciones. Si queda habilitada en producción, cualquier usuario anónimo o atacante puede obtener gratis el mapa entero de la superficie de ataque, incluyendo operaciones sensibles del panel de administración.
+
 ### Cómo se observó
+
+Al enviar una consulta de introspección (por ejemplo, `{ __schema { types { name } } }`) contra el servidor en un entorno que simula producción, GraphQL devolvía normalmente la definición completa del esquema sin requerir autenticación ni bloquear la operación.
 
 ### Cómo se corrigió
 
+Se deshabilitó la introspección en la configuración de Apollo Server (`introspection: false`) cuando el entorno es producción (`NODE_ENV === 'production'`), manteniéndola habilitada únicamente en desarrollo y test para no dificultar el trabajo local ni el uso de herramientas de exploración.
+
 ### Qué test la cubre
+
+`tests/seguridad-graphql/025-introspeccion.test.ts`: verifica que en modo producción las consultas de introspección (`__schema` / `__type`) sean rechazadas por el servidor y no expongan la estructura del esquema.
 
 ## Falla 26: Abuso de alias
 
@@ -212,11 +220,23 @@ antes de corregir y tienen que seguir pasando.
 
 ### Qué es
 
+En GraphQL, la autorización no puede limitarse únicamente a los puntos de entrada (`Query` y `Mutation`). Si un campo público devuelve un objeto relacionado que contiene campos sensibles (por ejemplo, `pedido(id) { mesa { numero pedidos { id total } } }`), cualquier usuario anónimo o con rol `CLIENTE` puede navegar el grafo y leer datos restringidos si el resolver de ese campo no valida permisos por su cuenta.
+
 ### Cómo se observó
+
+Al consultar `pedido(id)` pidiendo el subcampo `Mesa.pedidos`, un usuario sin sesión o con rol `CLIENTE` no recibía error de autorización (`UNAUTHENTICATED` / `FORBIDDEN`). Durante las pruebas con `executeOperation` en `tests/seguridad-graphql/030-autorizacion-por-campo.test.ts` también se detectó que `pedido(id: "1")` devolvía `null` en la base de prueba, lo que impedía que GraphQL llegara a ejecutar `Mesa.pedidos` y ocultaba el comportamiento real del resolver.
 
 ### Cómo se corrigió
 
+Se protegió el resolver de campo `Mesa.pedidos` en `src/graphql/resolvers/mesa.ts` agregando `requiereRol(ctx, 'barista', 'mozo', 'admin')`, manteniendo público el campo `Mesa.numero` para no afectar la consulta pública de un pedido puntual. Además, en el test se creó un pedido real asociado a una mesa dentro de `beforeAll` para garantizar que `Mesa.pedidos` se ejecute en todos los casos de prueba.
+
 ### Qué test la cubre
+
+`tests/seguridad-graphql/030-autorizacion-por-campo.test.ts` (4 tests en verde):
+- `CA-1`: anónimo recibe `UNAUTHENTICATED` al pedir `Mesa.pedidos`.
+- `CA-2`: `CLIENTE` recibe `FORBIDDEN` al pedir `Mesa.pedidos`.
+- `CA-3`: `BARISTA`, `MOZO` y `ADMIN` pueden consultar `Mesa.pedidos` sin errores.
+- `CA-4`: anónimo puede consultar `pedido(id) { mesa { numero } }` sin errores.
 
 ## Falla 31: Mensajes que filtran el esquema
 
