@@ -1,4 +1,4 @@
-import { after } from 'node:test';
+import { afterAll } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import app from '../src/app';
@@ -16,8 +16,10 @@ type Cuerpo = Record<string, unknown>;
 
 // El pool de PostgreSQL mantiene clientes abiertos: sin cerrarlos, el proceso
 // de test queda esperando y la corrida tarda minutos. Se cierra al terminar.
-after(async () => {
-  await db.pool.end();
+
+// Se adaptó la base de datos para usar vitest
+afterAll(async () => {
+  await db.cerrar();
 });
 
 /**
@@ -144,8 +146,8 @@ export async function crearUsuarioDePrueba(username: string, password: string, r
 
   await db.query(
     `INSERT INTO usuarios (username, password, rol, nombre)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, rol = EXCLUDED.rol`,
+    VALUES ($1, $2, $3, $4)
+    ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, rol = EXCLUDED.rol`,
     [username, valor, rol, 'Usuario de prueba']
   );
 
