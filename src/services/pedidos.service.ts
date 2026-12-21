@@ -184,23 +184,6 @@ export async function itemsDePedidos(idsDePedido: readonly number[]): Promise<Pe
   return rows;
 }
 
-export interface FiltrosDeMesa {
-  estado?: string | null;
-  limite: number;
-}
-
-/** Los pedidos de una mesa, los más nuevos primero. */
-export async function listarDeMesa(mesaId: number, { estado, limite }: FiltrosDeMesa): Promise<Pedido[]> {
-  const { rows } = await db.query<Pedido>(
-    `SELECT * FROM pedidos
-      WHERE mesa_id = $1 AND ($2::text IS NULL OR estado = $2)
-      ORDER BY id DESC
-      LIMIT $3`,
-    [mesaId, estado ?? null, limite]
-  );
-  return rows;
-}
-
 /** El mayor `limit` de Mesa.pedidos: sin tope, una mesa con miles de pedidos los traería todos (falla 28). */
 const MAX_PEDIDOS_POR_MESA = 50;
 
