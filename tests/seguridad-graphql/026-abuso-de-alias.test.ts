@@ -4,7 +4,7 @@ import * as db from '../../src/db';
 import { resetear, sembrar } from '../../src/services/entorno-test.service';
 import * as usuarios from '../../src/services/usuarios.service';
 import { CLAVE_DE_PRUEBA, contextoConCookies, crearUsuarioConClave } from '../graphql/ayudas-sesion';
-import { codigoDe, ejecutar } from '../graphql/ayudas';
+import { codigoDe, ejecutar } from '../graphql/ayudas-pedidos';
 
 /** specs/026: alias por operación y límite de intentos (incluye la falla 12 del TP4). */
 
@@ -55,7 +55,7 @@ describe('#26: abuso de alias y fuerza bruta', () => {
     expect(codigoDe(res)).toBe('BAD_USER_INPUT');
   });
 
-  it('CA-4: el sexto intento fallido, repartido en dos peticiones, da TOO_MANY_REQUESTS', async () => {
+  it('CA-4: el sexto intento fallido, repartido en varias peticiones, da TOO_MANY_REQUESTS', async () => {
     const tres = 'a: login(usuario: "nadie", contrasena: "x") { id }';
     for (let peticion = 0; peticion < 2; peticion++) {
       // Un login por alias; como login es no nulo, se corta en el primer error.
