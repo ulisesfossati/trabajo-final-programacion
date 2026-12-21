@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barra — Cafetería Origen</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9749;</text></svg>">
+</head>
+<body class="admin-body">
+
+<header class="site-header admin-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark">O</span>
+      <span class="brand-text">
+        <strong>Origen</strong>
+        <small>pantalla de la barra</small>
+      </span>
+    </a>
+    <div class="admin-user" id="barra-usuario"></div>
+  </div>
+</header>
+
+<main class="admin-main">
+  <div class="wrap">
+
+    <!-- ============ LOGIN ============ -->
+    <section class="card login-card" id="vista-login" hidden>
+      <h1>Iniciar sesión</h1>
+      <p class="muted">La cola de la barra es para el personal: barista, mozo o administración.</p>
+      <form id="form-login" novalidate>
+        <label class="field">
+          <span>Usuario</span>
+          <input type="text" id="login-usuario" name="usuario" required autocomplete="username" placeholder="barista">
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input type="password" id="login-contrasena" name="contrasena" required autocomplete="current-password" placeholder="••••••••">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+        <p class="form-feedback" id="login-feedback"></p>
+      </form>
+    </section>
+
+    <!-- ============ COLA ============ -->
+    <section id="vista-cola" hidden>
+      <div class="panel-head">
+        <h1>Cola de la barra</h1>
+        <div class="panel-actions">
+          <span class="muted small" id="cola-actualizada"></span>
+          <button class="btn btn-ghost" id="btn-actualizar" type="button">Actualizar</button>
+          <button class="btn btn-ghost" id="btn-salir" type="button">Cerrar sesión</button>
+        </div>
+      </div>
+
+      <p class="form-feedback" id="cola-feedback"></p>
+
+      <div class="barra-columnas">
+        <section class="card">
+          <h2 class="barra-titulo">Pendientes <span class="badge badge-abierto" id="cantidad-pendientes">0</span></h2>
+          <div class="barra-lista" id="lista-pendientes"></div>
+        </section>
+        <section class="card">
+          <h2 class="barra-titulo">En preparación <span class="badge badge-preparando" id="cantidad-en-preparacion">0</span></h2>
+          <div class="barra-lista" id="lista-en-preparacion"></div>
+        </section>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script src="/js/graphql.js"></script>
+<script src="/js/barra.js"></script>
+</body>
+</html>
