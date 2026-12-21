@@ -72,9 +72,15 @@ filas de la base, no del cliente.
 
 ### Cómo se cuentan las consultas
 
-El test de integración usa el contador de consultas de `src/db.ts` (llega con
-la migración de los tests a Vitest). Si todavía no está integrado, espía
-`db.query` con `vi.spyOn`. Se cuenta sólo durante la operación.
+El test de integración usa el contador de consultas de `src/db.ts`:
+`reiniciarContadorConsultas()` antes de la operación y
+`obtenerCantidadConsultas()` después. Así cuenta igual con el Postgres de Docker
+y con la base en memoria (PGlite), que no pasa por `pool.query`.
+
+CA-1 y CA-6 además miran el SQL de cada consulta (cuántas son de productos o de
+pedidos y con qué claves). Para eso el test envuelve `db.query` con `vi.mock`:
+el namespace ESM de `db` no se puede espiar con `vi.spyOn`. Se cuenta sólo
+durante la operación.
 
 ### Riesgos de seguridad
 
@@ -99,4 +105,4 @@ tests/graphql/sin-n-mas-1.test.ts              cuenta de consultas SQL
 
 ## Dudas abiertas
 
-- El nombre exacto del contador de consultas de `src/db.ts`: se toma de la migración de los tests a Vitest cuando esté integrada.
+- ~~El nombre exacto del contador de consultas de `src/db.ts`~~: resuelto el 20/12, son `reiniciarContadorConsultas()` y `obtenerCantidadConsultas()`.
