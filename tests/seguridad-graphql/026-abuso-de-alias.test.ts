@@ -34,9 +34,9 @@ afterAll(async () => {
 });
 
 describe('#26: abuso de alias y fuerza bruta', () => {
-  it('CA-1: rechaza 6 alias con BAD_USER_INPUT y no ejecuta nada', async () => {
+  it('CA-1: rechaza 6 alias con GRAPHQL_VALIDATION_FAILED y no ejecuta nada', async () => {
     const res = await ejecutar(`{ ${alias(5)} p: productos { id } }`, {}, contextoConCookies().contexto);
-    expect(codigoDe(res)).toBe('BAD_USER_INPUT');
+    expect(codigoDe(res)).toBe('GRAPHQL_VALIDATION_FAILED');
     expect(res.errors?.[0].message).toBe('La operación supera el máximo de 5 alias.');
     expect(res.data).toBeUndefined();
   });
@@ -52,7 +52,7 @@ describe('#26: abuso de alias y fuerza bruta', () => {
       {},
       contextoConCookies().contexto
     );
-    expect(codigoDe(res)).toBe('BAD_USER_INPUT');
+    expect(codigoDe(res)).toBe('GRAPHQL_VALIDATION_FAILED');
   });
 
   it('CA-4: el sexto intento fallido, repartido en varias peticiones, da TOO_MANY_REQUESTS', async () => {
