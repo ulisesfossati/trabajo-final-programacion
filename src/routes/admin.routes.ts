@@ -254,7 +254,8 @@ function esImagenValida(buffer: Buffer, ext: string): boolean {
   return false;
 }
 
-router.post('/subir-archivo', express.json({ limit: '4mb' }), (req, res, next) => {
+// se cambio la ruta nueva por POST /api/admin/imagenes
+router.post('/imagenes', express.json({ limit: '4mb' }), (req, res, next) => {
   try {
     const { nombre, contenidoBase64 } = req.body || {};
 
