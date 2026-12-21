@@ -1,9 +1,15 @@
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import app from '../../src/app';
 import { CATALOGO } from '../../src/catalogo';
 import * as db from '../../src/db';
+import { sembrar } from '../../src/services/entorno-test.service';
+
+// Con la base en memoria (npm test sin Docker) el catálogo arranca vacío.
+beforeAll(async () => {
+  await sembrar();
+});
 
 afterAll(async () => {
   await db.pool.end();

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATALOGO, NOTAS_ORIGEN, calcularPrecio } from '../../src/catalogo';
 import * as db from '../../src/db';
 import { crearServidor } from '../../src/graphql/servidor';
+import { sembrar } from '../../src/services/entorno-test.service';
 import { anonimo } from './ayudas';
 
 interface ProductoRespuesta {
@@ -38,6 +39,8 @@ const NOMBRE_DE_BAJA = 'Budín de limón dado de baja';
 let idDeBaja = '';
 
 beforeAll(async () => {
+  // Con la base en memoria (npm test sin Docker) el catálogo arranca vacío.
+  await sembrar();
   await servidor.start();
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO productos (nombre, tipo, variedad, tamano, gramos, precio_base, precio_por_gramo, descripcion, activo)
