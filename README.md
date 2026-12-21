@@ -244,10 +244,6 @@ existe o está dado de baja.
 - Límites de cada petición a `/graphql`: una sola operación (sin batching) y
   un cuerpo de 100 KB como máximo.
 
-### Video
-
-Pendiente: el link se agrega cuando el video esté subido.
-
 ---
 
 ## 1. Levantar el proyecto
