@@ -11,7 +11,7 @@ Con alias, una sola petición puede traer muchos `login`. El límite del TP4 (fa
 - **CA-1**: **Dada** una operación con 6 alias, **cuando** se envía, **entonces** se rechaza con `BAD_USER_INPUT` y no corre ningún resolver.
 - **CA-2**: **Dada** una operación con 5 alias, **cuando** se envía, **entonces** se ejecuta.
 - **CA-3**: **Dados** 6 alias repartidos en fragmentos, **cuando** se envía, **entonces** se rechaza igual.
-- **CA-4**: **Dada** una cuenta, **cuando** hay 6 intentos fallidos repartidos en dos peticiones, **entonces** los primeros 5 dan `UNAUTHENTICATED` y el sexto `TOO_MANY_REQUESTS`.
+- **CA-4**: **Dada** una cuenta, **cuando** hay 6 intentos fallidos repartidos en varias peticiones, **entonces** los primeros 5 dan `UNAUTHENTICATED` y el sexto `TOO_MANY_REQUESTS`. `login` es no nulo: en una petición con varios alias, el primer fallo corta los siguientes, así que sólo ese cuenta.
 - **CA-5**: **Dada** una cuenta bloqueada, **cuando** se prueba la contraseña correcta, **entonces** responde `TOO_MANY_REQUESTS`.
 - **CA-6**: **Dados** logins correctos, **cuando** se repiten, **entonces** no cuentan.
 - **CA-7**: **Dada** una IP, **cuando** acumula 20 fallos en cuentas distintas, **entonces** el siguiente da `TOO_MANY_REQUESTS`.
