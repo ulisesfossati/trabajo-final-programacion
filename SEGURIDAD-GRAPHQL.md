@@ -332,3 +332,52 @@ CA-3 y CA-6 cuidan que el tope no rompa lo que tiene que seguir andando:
 pasaban antes de corregir y tienen que seguir pasando. Que el tope cuente los
 bytes ya descomprimidos no tiene test propio: es el comportamiento documentado
 de `express.json`.
+
+## Aparte: el aviso de Apollo 4 (GHSA-9q82-xgwf-vj6h)
+
+### Qué es
+
+No es una de las fallas del enunciado: es un aviso de seguridad de
+`@apollo/server` que no tiene parche en la versión 4 y apareció al revisar las
+dependencias. Un error de un navegador de 2025 deja que una página ajena mande,
+con la cookie del usuario, un `GET /graphql` con `Content-Type: message/…` sin
+el paso previo de CORS. `csrfPrevention` deja pasar cualquier `Content-Type`
+que no sea de formulario o `text/plain`, así que la consulta se ejecuta. La
+página no puede leer la respuesta ni correr mutaciones (por `GET` se rechazan),
+pero por los tiempos puede adivinar si un campo vuelve en `null` o cuántos
+elementos trae una lista. El parche está en Apollo 5.5 y el enunciado pide
+Apollo 4.
+
+### Cómo se observó
+
+```bash
+curl -s -w '\nHTTP %{http_code}\n' -H 'Content-Type: message/http' \
+  'http://localhost:8090/graphql?query=%7B__typename%7D'
+```
+
+Respondía `HTTP 200` con `{"data":{"__typename":"Query"}}`. Con `text/plain` o
+sin `Content-Type`, `csrfPrevention` ya respondía `HTTP 400`.
+
+### Cómo se corrigió
+
+Con la regla del parche de Apollo 5.5, copiada en el middleware `soloJsonEnGet`
+de `src/graphql/peticion.ts`, que corre antes que Apollo: un `GET` a `/graphql`
+sólo pasa sin `Content-Type` (y ahí sigue decidiendo `csrfPrevention`) o con
+`application/json`, con o sin `charset`. Cualquier otro recibe `HTTP 415` con:
+
+```json
+{"errors":[{"message":"El tipo de contenido no está permitido.","extensions":{"code":"BAD_USER_INPUT"}}]}
+```
+
+El front no se entera: manda todo por `POST` con `application/json`.
+
+### Qué test la cubre
+
+`tests/seguridad-graphql/get-con-content-type.test.ts`, dentro de `npm run test:seguridad`:
+
+- `CA-19: un get con content-type message/http responde 415`
+- `CA-19: un get con text/plain responde 415`
+- `CA-20: un get con application/json responde la consulta`
+
+CA-20 pasaba antes de corregir y tiene que seguir pasando: cuida que la regla no
+bloquee un `GET` legítimo.
