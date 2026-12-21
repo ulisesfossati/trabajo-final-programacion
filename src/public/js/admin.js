@@ -92,7 +92,7 @@
 
   var MUTATION_LOGOUT = `
     mutation CerrarSesion {
-      cerrarSesion
+      logout
     }
   `;
 
