@@ -16,8 +16,8 @@ export function noEncontrado(mensaje = 'No se encontró lo que buscabas.'): Grap
   return errorCon('NOT_FOUND', mensaje);
 }
 
-export function noAutenticado(): GraphQLError {
-  return errorCon('UNAUTHENTICATED', 'Necesitás iniciar sesión.');
+export function noAutenticado(mensaje = 'Necesitás iniciar sesión.'): GraphQLError {
+  return errorCon('UNAUTHENTICATED', mensaje);
 }
 
 export function sinPermiso(): GraphQLError {
