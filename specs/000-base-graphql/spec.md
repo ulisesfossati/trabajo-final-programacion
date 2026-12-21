@@ -56,6 +56,8 @@ entorno de test, para que cada test arranque siempre con los mismos datos.
 - **CA-16**: **Dado** `NODE_ENV=test`, **cuando** se ejecuta `resetear`, **entonces** borra los pedidos con sus ítems, las reseñas, los productos que no son del catálogo inicial y los usuarios que no son los iniciales, cierra todas las sesiones y devuelve `true`.
 - **CA-17**: **Dado** `NODE_ENV=test`, **cuando** se ejecuta `sembrar`, **entonces** quedan cargados el catálogo inicial, las mesas 1 a 12 y los usuarios iniciales, y devuelve `true`.
 - **CA-18**: **Dado** el repositorio con la base GraphQL, **cuando** se corren `npm test`, `npm run test:seguridad` y `npm run check:security`, **entonces** terminan en verde igual que en `entrega-tp4`: no se rompe ni se borra ningún test del TP4.
+- **CA-19**: **Dado** un `GET /graphql?query={__typename}` con un `Content-Type` que no es `application/json` (`message/http`, `text/plain`), **cuando** llega al servidor, **entonces** responde 415 con `BAD_USER_INPUT` y el mensaje «El tipo de contenido no está permitido.», y Apollo no ejecuta la consulta.
+- **CA-20**: **Dado** un `GET /graphql?query={__typename}` con `Content-Type: application/json`, con o sin `charset`, **cuando** llega al servidor, **entonces** responde 200 y `data.__typename` es `"Query"`. Un `GET` sin `Content-Type` sigue en manos de `csrfPrevention`, igual que antes.
 
 ## Fragmento de SDL
 
@@ -180,6 +182,7 @@ extend type Mutation {
 | Hay sesión, pero el rol no alcanza | `FORBIDDEN` | No tenés permisos para esta operación. | CA-8 |
 | Entrada que no pasa la validación de Zod | `BAD_USER_INPUT` | El del esquema de Zod: nombra el campo, no repite el valor | CA-10 |
 | `resetear` o `sembrar` fuera del entorno de test | `GRAPHQL_VALIDATION_FAILED` | El del motor: el campo no existe en el esquema | CA-15 |
+| `GET /graphql` con un `Content-Type` que no es `application/json` | `BAD_USER_INPUT` (HTTP 415) | El tipo de contenido no está permitido. | CA-19 |
 
 ## Fuera de alcance
 
@@ -197,3 +200,4 @@ extend type Mutation {
 - **`resetear` no borra el catálogo ni los usuarios iniciales**: así los ids de los productos no cambian entre tests. La app no puede reiniciar las secuencias (falla 24), por lo que los ids de los pedidos siguen creciendo: los E2E no dependen de un id fijo.
 - **`sembrar` no pisa cambios** hechos sobre los productos o usuarios iniciales: los E2E no editan el catálogo inicial.
 - **El archivo de tipos generado se sube al repositorio**, para que `npm run typecheck` ande sin un paso previo.
+- **Apollo 4 tiene un aviso sin parche** ([GHSA-9q82-xgwf-vj6h](https://github.com/advisories/GHSA-9q82-xgwf-vj6h), agregado el 19/12). Un error de un navegador de 2025 deja que una página ajena mande, con la cookie del usuario, un `GET /graphql` con `Content-Type: message/…` sin el paso previo de CORS, y `csrfPrevention` lo deja pasar. No ejecuta mutaciones, pero por los tiempos de respuesta se puede adivinar si un campo vuelve en `null` o cuántos elementos trae una lista. Se vio a mano el 19/12: ese `GET` respondía 200 con los datos. El parche está en Apollo 5.5 y el enunciado pide Apollo 4, así que se copia la regla del parche en un middleware: un `GET` a `/graphql` sólo pasa sin `Content-Type` o con `application/json`. Nuestro front usa siempre `POST` con `application/json`.
