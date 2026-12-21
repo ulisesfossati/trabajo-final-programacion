@@ -7,7 +7,7 @@ const servidor = crearServidor('test');
 function contextoConRol(rol: 'admin' | 'barista' | 'mozo' | 'cliente' | null, id = 1): Contexto {
     return {
         usuario: rol
-        ? { id, usuario: `test_${rol}`, nombre: `Test ${rol}`, rol }
+        ? { id, username: `test_${rol}`, nombre: `Test ${rol}`, rol }
         : null,
         loaders: {} as Contexto['loaders'],
         req: {} as Contexto['req'],
@@ -40,7 +40,7 @@ describe('F9 · Administración por GraphQL', () => {
         ];
 
         for (const op of ops) {
-        const res = await servidor.executeOperation(op, { contextValue: anon });
+        const res = await servidor.executeOperation(op as any, { contextValue: anon });
         expect(res.body.kind).toBe('single');
         if (res.body.kind === 'single') {
             expect(res.body.singleResult.errors?.[0].extensions?.code).toBe('UNAUTHENTICATED');
@@ -60,7 +60,7 @@ describe('F9 · Administración por GraphQL', () => {
         ];
 
         for (const op of ops) {
-            const res = await servidor.executeOperation(op, { contextValue: ctx });
+            const res = await servidor.executeOperation(op as any, { contextValue: ctx });
             expect(res.body.kind).toBe('single');
             if (res.body.kind === 'single') {
             expect(res.body.singleResult.errors?.[0].extensions?.code).toBe('FORBIDDEN');

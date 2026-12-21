@@ -3,7 +3,7 @@ import { requiereRol } from '../permisos';
 import { errorDeEntrada } from '../errores';
 import * as reportes from '../../services/reportes.service';
 import * as catalogo from '../../services/catalogo.service';
-import type { Resolvers } from '../tipos.generados';
+import type { Resolvers, TipoProducto } from '../tipos.generados';
 
 const fechaRegex = /^\d{4}-\d{2}-\d{2}$/;
 const esquemaFecha = z
@@ -49,8 +49,8 @@ const esquemaFecha = z
         }
 
         const unidadesPorTipo = Object.entries(porTipo).map(([tipo, unidades]) => ({
-            tipo: tipo as 'expreso' | 'filtrado' | 'pasteleria',
-            unidades: Number(unidades),
+        tipo: tipo as TipoProducto,
+        unidades: Number(unidades),
         }));
 
         return {
