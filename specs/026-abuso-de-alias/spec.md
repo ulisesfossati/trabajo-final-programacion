@@ -8,7 +8,7 @@ Con alias, una sola petición puede traer muchos `login`. El límite del TP4 (fa
 
 ## Criterios de aceptación
 
-- **CA-1**: **Dada** una operación con 6 alias, **cuando** se envía, **entonces** se rechaza con `BAD_USER_INPUT` y no corre ningún resolver.
+- **CA-1**: **Dada** una operación con 6 alias, **cuando** se envía, **entonces** se rechaza con `GRAPHQL_VALIDATION_FAILED` y no corre ningún resolver.
 - **CA-2**: **Dada** una operación con 5 alias, **cuando** se envía, **entonces** se ejecuta.
 - **CA-3**: **Dados** 6 alias repartidos en fragmentos, **cuando** se envía, **entonces** se rechaza igual.
 - **CA-4**: **Dada** una cuenta, **cuando** hay 6 intentos fallidos repartidos en varias peticiones, **entonces** los primeros 5 dan `UNAUTHENTICATED` y el sexto `TOO_MANY_REQUESTS`. `login` es no nulo: en una petición con varios alias, el primer fallo corta los siguientes, así que sólo ese cuenta.
@@ -26,7 +26,7 @@ Sin cambios.
 
 | Caso | `extensions.code` | Mensaje |
 |---|---|---|
-| Más de 5 alias | `BAD_USER_INPUT` | La operación supera el máximo de 5 alias. |
+| Más de 5 alias | `GRAPHQL_VALIDATION_FAILED` | La operación supera el máximo de 5 alias. |
 | Límite de intentos | `TOO_MANY_REQUESTS` | Demasiados intentos. Probá de nuevo en unos minutos. |
 
 ## Fuera de alcance
