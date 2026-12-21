@@ -220,14 +220,10 @@
   `;
 
   var MUTATION_PROBAR_CONEXION = `
-    mutation ProbarConexion($host: String!) {
-      probarConexion(host: $host) {
-        comando
-        salida
-        error
-      }
-    }
-  `;
+  mutation ProbarConexion($host: String!) {
+    probarConexion(host: $host)
+  }
+`;
 
   /* ------------------------------------------------------------------ login */
   function iniciarSesion(evento) {
@@ -547,11 +543,9 @@
     window.consultar(MUTATION_PROBAR_CONEXION, {
       host: $('#conexion-host').value,
     }).then(function (data) {
-      var resp = data.probarConexion;
-      salida.textContent =
-        '$ ' + resp.comando + '\n\n' +
-        (resp.salida || '') +
-        (resp.error ? '\n[stderr]\n' + resp.error : '');
+      salida.textContent = data.probarConexion
+        ? 'Conexión exitosa.'
+        : 'No se pudo conectar.';
     }).catch(function (err) {
       salida.textContent = 'Error: ' + (err.message || 'desconocido');
     });
