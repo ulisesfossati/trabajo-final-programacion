@@ -20,6 +20,12 @@ export interface VentaPorVariedad {
   total: Numerico;
 }
 
+export interface ReporteOrigen {
+  origen: string;
+  unidades: number;
+  facturado: number;
+}
+
 /**
  * Servicio de reportes.
  *
@@ -100,4 +106,38 @@ export async function ticketPromedio(): Promise<{ promedio: Numerico }> {
     'SELECT COALESCE(AVG(total), 0) AS promedio FROM pedidos'
   );
   return rows[0];
+}
+
+/** Reporte de ventas agrupado por origen (variedad) en un rango de fechas opcional. */
+export async function reportePorOrigen(desde?: string, hasta?: string): Promise<ReporteOrigen[]> {
+  const condiciones: string[] = ['pr.variedad IS NOT NULL'];
+  const params: string[] = [];
+
+  if (desde) {
+    params.push(desde);
+    condiciones.push(`pe.creado_en >= $${params.length}::date`);
+  }
+  if (hasta) {
+    params.push(hasta);
+    condiciones.push(`pe.creado_en < ($${params.length}::date + interval '1 day')`);
+  }
+
+  const { rows } = await db.query<{ origen: string; unidades: Numerico; facturado: Numerico }>(
+    `SELECT pr.variedad AS origen,
+            SUM(pi.cantidad) AS unidades,
+            SUM(pi.cantidad * pi.precio_unitario) AS facturado
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+       JOIN pedidos pe ON pe.id = pi.pedido_id
+      WHERE ${condiciones.join(' AND ')}
+      GROUP BY pr.variedad
+      ORDER BY facturado DESC`,
+    params
+  );
+
+  return rows.map((f) => ({
+    origen: f.origen,
+    unidades: Number(f.unidades),
+    facturado: Number(f.facturado),
+  }));
 }
