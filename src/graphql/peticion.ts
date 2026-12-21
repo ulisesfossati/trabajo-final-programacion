@@ -21,6 +21,22 @@ export function unaSolaOperacion(req: Request, res: Response, next: NextFunction
 }
 
 /**
+ * Aviso GHSA-9q82-xgwf-vj6h de Apollo 4, sin parche en 4.x: un error de un
+ * navegador deja mandar un GET con Content-Type message/… sin el paso previo de
+ * CORS, y csrfPrevention lo deja pasar. Es la regla del parche de Apollo 5.5:
+ * un GET sólo pasa sin Content-Type o con application/json. Sin Content-Type
+ * sigue decidiendo csrfPrevention.
+ */
+export function soloJsonEnGet(req: Request, res: Response, next: NextFunction): void {
+  const tipo = req.headers['content-type'];
+  if (req.method === 'GET' && tipo && tipo.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    res.status(415).json({ errors: [errorDeEntrada('El tipo de contenido no está permitido.').toJSON()] });
+    return;
+  }
+  next();
+}
+
+/**
  * Falla 32: /graphql tiene su propio parser, con un tope muy por debajo del
  * 1 MB general. express.json deja de leer apenas se pasa, así que un documento
  * gigante nunca llega al analizador de GraphQL. Cuenta el cuerpo entero,
