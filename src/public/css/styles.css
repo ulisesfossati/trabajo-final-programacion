@@ -332,3 +332,18 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .hero-stats { gap: 1.4rem; }
   .filters { flex-direction: column; align-items: stretch; }
 }
+
+/* ============================== BARRA ============================== */
+.barra-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 1.3rem; align-items: start; }
+.barra-titulo { display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; margin: 0 0 1rem; }
+.barra-lista { display: flex; flex-direction: column; gap: .8rem; }
+.barra-pedido {
+  display: flex; flex-direction: column; gap: .6rem;
+  border: 1px solid var(--borde); border-radius: var(--radio-sm); padding: .9rem 1rem; background: var(--papel);
+}
+.barra-pedido-cabeza { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.barra-pedido-cabeza .small { margin-left: auto; }
+.barra-items { margin: 0; padding-left: 1.1rem; }
+@media (max-width: 900px) {
+  .barra-columnas { grid-template-columns: 1fr; }
+}

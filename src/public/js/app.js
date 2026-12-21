@@ -7,6 +7,28 @@
   var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
 
+  // Operaciones de GraphQL: constantes con nombre, los valores van en variables.
+  // El menú pide sólo los campos que muestra.
+  var MENU_DEL_SITIO = [
+    'query MenuDelSitio($filtro: FiltroProductos) {',
+    '  productos(filtro: $filtro, limit: 50) {',
+    '    id nombre tipo descripcion tamanio precio variedad { nombre }',
+    '  }',
+    '}',
+  ].join('\n');
+
+  var CREAR_PEDIDO = [
+    'mutation CrearPedido($input: NuevoPedidoInput!) {',
+    '  crearPedido(input: $input) { id estado total mesa { numero } }',
+    '}',
+  ].join('\n');
+
+  var NOMBRE_DEL_TIPO = { EXPRESO: 'Espresso', FILTRADO: 'Filtrado', PASTELERIA: 'Pastelería' };
+
+  // Los mismos topes que valida el servidor (specs/004).
+  var MAX_CANTIDAD = 20;
+  var MAX_TEXTO_BUSQUEDA = 60;
+
   var estado = {
     tipo: '',
     variedad: '',
@@ -109,23 +131,28 @@
   }
 
   /* ------------------------------------------------------------- catálogo */
-  function urlCatalogo() {
-    var params = new URLSearchParams();
-    if (estado.tipo) params.set('tipo', estado.tipo);
-    if (estado.variedad) params.set('variedad', estado.variedad);
-    if (estado.q) params.set('q', estado.q);
-    var s = params.toString();
-    return '/productos' + (s ? '?' + s : '');
+  /** El filtro del menú: sólo los campos elegidos, o null si no hay ninguno. */
+  function filtroActual() {
+    var filtro = {};
+    var texto = estado.q.trim().slice(0, MAX_TEXTO_BUSQUEDA);
+    if (estado.tipo) filtro.tipo = estado.tipo;
+    if (estado.variedad) filtro.origen = estado.variedad;
+    if (texto) filtro.texto = texto;
+    return Object.keys(filtro).length ? filtro : null;
   }
 
+  // Al escribir en el buscador salen varias consultas: sólo vale la última.
+  var ultimaConsulta = 0;
+
   function cargarProductos() {
-    return api(urlCatalogo()).then(function (resp) {
-      if (!resp.ok) {
-        renderErrorProductos(resp.data && resp.data.error);
-        return;
-      }
-      renderProductos(resp.data.productos);
-      renderResultado(resp.data.filtros, resp.data.total);
+    var esta = ++ultimaConsulta;
+    return consultar(MENU_DEL_SITIO, { filtro: filtroActual() }).then(function (data) {
+      if (esta !== ultimaConsulta) return;
+      data.productos.forEach(function (p) { window.__productos[p.id] = p; });
+      renderProductos(data.productos);
+      renderResultado(data.productos.length);
+    }).catch(function () {
+      if (esta === ultimaConsulta) renderErrorProductos();
     });
   }
 
@@ -142,9 +169,9 @@
     reemplazar(grid, productos.map(function (p) {
       window.__productos[p.id] = p;
 
-      var tags = [crear('span', 'tag', p.tipo)];
-      if (p.variedad) tags.push(crear('span', 'tag tag-origen', p.variedad));
-      if (p.tamano) tags.push(crear('span', 'tag', p.tamano));
+      var tags = [crear('span', 'tag', NOMBRE_DEL_TIPO[p.tipo] || p.tipo)];
+      if (p.variedad) tags.push(crear('span', 'tag tag-origen', p.variedad.nombre));
+      if (p.tamanio) tags.push(crear('span', 'tag', p.tamanio));
 
       var boton = crear('button', 'btn btn-ghost btn-agregar', 'Agregar');
       boton.setAttribute('data-id', String(p.id));
@@ -161,15 +188,16 @@
     }));
   }
 
-  function renderResultado(filtros, total) {
+  function renderResultado(total) {
     var el = $('#resultado-busqueda');
+    var buscado = estado.q.trim();
 
     // Corrección XSS reflejado (#5): el texto buscado va dentro de un
     // <strong> creado a mano y asignado con textContent.
-    if (filtros && filtros.q) {
+    if (buscado) {
       reemplazar(el, [
         document.createTextNode('Resultados para '),
-        crear('strong', null, filtros.q),
+        crear('strong', null, buscado),
         document.createTextNode(' — ' + total + ' producto(s)'),
       ]);
     } else {
@@ -189,7 +217,7 @@
       if (String(estado.carrito[i].id) === String(productoId)) existente = estado.carrito[i];
     }
     if (existente) {
-      existente.cantidad += 1;
+      existente.cantidad = Math.min(MAX_CANTIDAD, existente.cantidad + 1);
     } else {
       estado.carrito.push({
         id: productoId,
@@ -205,7 +233,7 @@
   function cambiarCantidad(indice, delta) {
     var item = estado.carrito[indice];
     if (!item) return;
-    item.cantidad += delta;
+    item.cantidad = Math.min(MAX_CANTIDAD, item.cantidad + delta);
     if (item.cantidad <= 0) estado.carrito.splice(indice, 1);
     guardarCarrito();
     renderCarrito();
@@ -272,32 +300,39 @@
   function enviarPedido(evento) {
     evento.preventDefault();
     var feedback = $('#pedido-feedback');
+
+    if (estado.carrito.length === 0) {
+      feedback.className = 'form-feedback is-error';
+      feedback.textContent = 'Agregá al menos un producto del menú.';
+      return;
+    }
+
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
-    postJSON('/pedidos', {
-      mesa: $('#pedido-mesa').value,
-      cliente: $('#pedido-cliente').value,
-      items: estado.carrito.map(function (item) {
-        return { productoId: item.id, cantidad: item.cantidad };
-      }),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        // Corrección XSS reflejado (#5): el mensaje del servidor va como texto.
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No pudimos enviar el pedido: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+    var mesa = $('#pedido-mesa').value;
+    consultar(CREAR_PEDIDO, {
+      input: {
+        // Vacío: para retirar en la barra.
+        mesaId: mesa ? Number(mesa) : null,
+        items: estado.carrito.map(function (item) {
+          return { productoId: String(item.id), cantidad: item.cantidad };
+        }),
+      },
+    }).then(function (data) {
+      var pedido = data.crearPedido;
       feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Pedido #' + resp.data.id + ' recibido! Total ' + money(resp.data.total) +
-        '. Te atendemos en la mesa ' + resp.data.mesa + '.';
+      feedback.textContent = '¡Pedido #' + pedido.id + ' recibido! Total ' + money(pedido.total) + '. ' +
+        (pedido.mesa ? 'Te lo llevamos a la mesa ' + pedido.mesa.numero + '.' : 'Retiralo en la barra cuando esté listo.');
       estado.carrito = [];
       guardarCarrito();
       renderCarrito();
       $('#form-pedido').reset();
-    }).catch(function () {
+    }).catch(function (error) {
+      // Si se rechaza, el carrito queda como estaba para corregirlo.
+      // Corrección XSS reflejado (#5): el mensaje de la API va como texto.
       feedback.className = 'form-feedback is-error';
-      feedback.textContent = 'Error de conexión con el servidor.';
+      feedback.textContent = 'No pudimos enviar el pedido: ' + error.message;
     });
   }
 
@@ -396,15 +431,7 @@
     $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
-    api(urlCatalogo()).then(function (resp) {
-      if (resp.ok) {
-        (resp.data.productos || []).forEach(function (p) { window.__productos[p.id] = p; });
-        renderProductos(resp.data.productos);
-        renderResultado(resp.data.filtros, resp.data.total);
-      } else {
-        renderErrorProductos(resp.data.error);
-      }
-    });
+    cargarProductos();
     cargarReseñas();
     renderCarrito();
   }

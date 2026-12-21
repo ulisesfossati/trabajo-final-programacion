@@ -11,6 +11,8 @@ export const COLA_DE_LA_BARRA = `
   query ColaDeLaBarra {
     pendientes: pedidos(estado: PENDIENTE, limit: 20) { ...PedidoDeLaBarra }
     enPreparacion: pedidos(estado: EN_PREPARACION, limit: 20) { ...PedidoDeLaBarra }
+    totalPendientes: pedidos(estado: PENDIENTE, limit: 50) { id }
+    totalEnPreparacion: pedidos(estado: EN_PREPARACION, limit: 50) { id }
   }
 
   fragment PedidoDeLaBarra on Pedido {

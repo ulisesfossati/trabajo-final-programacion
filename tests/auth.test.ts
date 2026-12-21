@@ -1,5 +1,4 @@
-import { test, before, describe } from 'node:test';
-import assert from 'node:assert/strict';
+import { it, beforeAll, describe, expect } from 'vitest';
 import {
   agente,
   prepararBase,
@@ -17,54 +16,54 @@ import {
  */
 
 describe('Autenticación', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
-
-  test('el login con credenciales válidas devuelve la sesión', async () => {
+  
+  it('el login con credenciales válidas devuelve la sesión', async () => {
     await crearUsuarioDePrueba('func_admin', 'Clave_Funcional_2024!', 'admin');
     const res = await login(agente(), 'func_admin', 'Clave_Funcional_2024!');
 
-    assert.equal(res.status, 200);
-    assert.equal(res.body.usuario.username, 'func_admin');
-    assert.equal(res.body.usuario.rol, 'admin');
+    expect(res.status).toBe(200);
+    expect(res.body.usuario.username).toBe('func_admin');
+    expect(res.body.usuario.rol).toBe('admin');
   });
 
-  test('GET /api/auth/yo devuelve el usuario de la sesión', async () => {
+  it('GET /api/auth/yo devuelve el usuario de la sesión', async () => {
     await crearUsuarioDePrueba('func_barista', 'Clave_Funcional_2024!', 'barista');
 
     const http = agente();
     await login(http, 'func_barista', 'Clave_Funcional_2024!');
 
     const res = await http.get('/api/auth/yo');
-    assert.equal(res.status, 200);
-    assert.equal(res.body.usuario.username, 'func_barista');
-    assert.equal(res.body.usuario.rol, 'barista');
+    expect(res.status).toBe(200);
+    expect(res.body.usuario.username).toBe('func_barista');
+    expect(res.body.usuario.rol).toBe('barista');
   });
 
-  test('un password incorrecto es rechazado', async () => {
+  it('un password incorrecto es rechazado', async () => {
     await crearUsuarioDePrueba('func_mal', 'Clave_Funcional_2024!', 'barista');
     const res = await login(agente(), 'func_mal', 'contraseña-equivocada');
-    assert.equal(res.status, 401);
+    expect(res.status).toBe(401);
   });
 
-  test('un usuario inexistente es rechazado', async () => {
+  it('un usuario inexistente es rechazado', async () => {
     const res = await login(agente(), 'usuario-fantasma', 'loquesea');
-    assert.equal(res.status, 401);
+    expect(res.status).toBe(401);
   });
 
-  test('sin sesión, /api/auth/yo responde 401', async () => {
+  it('sin sesión, /api/auth/yo responde 401', async () => {
     const res = await agente().get('/api/auth/yo');
-    assert.equal(res.status, 401);
+    expect(res.status).toBe(401);
   });
 
-  test('el logout responde 200', async () => {
+  it('el logout responde 200', async () => {
     await crearUsuarioDePrueba('func_logout', 'Clave_Funcional_2024!', 'mozo');
 
     const http = agente();
     await login(http, 'func_logout', 'Clave_Funcional_2024!');
 
     const res = await postConToken(http, '/api/auth/logout', {});
-    assert.equal(res.status, 200);
+    expect(res.status).toBe(200);
   });
 });

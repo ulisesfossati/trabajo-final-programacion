@@ -59,14 +59,15 @@ describe('Falla 27: profundidad maxima', () => {
 
   it('CA-2: con profundidad 7 no corre ningun resolver', async () => {
     const obtener = vi.spyOn(pedidos, 'obtener');
-    const listarDeMesa = vi.spyOn(pedidos, 'listarDeMesa');
+    // Mesa.pedidos carga con el loader pedidosDeMesa, que llama a deMesas (specs/010).
+    const deMesas = vi.spyOn(pedidos, 'deMesas');
 
     await ejecutar(PROFUNDIDAD_7, { id: pedidoId }, barista());
 
     expect(obtener).not.toHaveBeenCalled();
-    expect(listarDeMesa).not.toHaveBeenCalled();
+    expect(deMesas).not.toHaveBeenCalled();
     obtener.mockRestore();
-    listarDeMesa.mockRestore();
+    deMesas.mockRestore();
   });
 
   it('CA-3: profundidad 6 anda', async () => {
