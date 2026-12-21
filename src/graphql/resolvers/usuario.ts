@@ -5,6 +5,7 @@ import * as usuarios from '../../services/usuarios.service';
 import type { Resolvers } from '../tipos.generados';
 
 const esquemaId = z.string().regex(/^\d+$/, 'ID de usuario inválido.');
+const esquemaPassword = z.string().trim().min(6, 'La contraseña debe tener al menos 6 caracteres.');
 
 /** Usuario: usuarios, cambiarRol y cambiarContrasena. */
 export const resolversDeUsuario: Resolvers = {
@@ -47,6 +48,18 @@ export const resolversDeUsuario: Resolvers = {
             nombre: actualizado.nombre ?? null,
             rol: actualizado.rol,
         };
+        },
+
+        cambiarContrasena: async (_parent, args, ctx) => {
+        const usuario = requiereRol(ctx, 'admin');
+
+        const parsed = esquemaPassword.safeParse(args.nueva);
+        if (!parsed.success) {
+            throw errorDeEntrada('La contraseña debe tener al menos 6 caracteres.');
+        }
+
+        await usuarios.cambiarPassword(usuario.id, parsed.data);
+        return true;
         },
     },
 };
