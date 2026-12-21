@@ -99,6 +99,7 @@ CREATE INDEX IF NOT EXISTS idx_pedidos_mesa_id ON pedidos(mesa_id);
 |---|---|---|
 | `resetear` borra datos reales si queda expuesto en producción | El esquema de test sólo se carga con `NODE_ENV === 'test'`, y el resolver ni siquiera entra al mapa | `tests/unitarios/esquema.test.ts` › `CA-15` |
 | CSRF contra `/graphql` (falla 8) | `csrfPrevention: true` y la cookie `SameSite` del TP4 | lo cubre la batería migrada (falla 8) |
+| XS-Search con un `GET` que esquiva `csrfPrevention` (GHSA-9q82-xgwf-vj6h) | `soloJsonEnGet` en `src/graphql/peticion.ts`, montado en `/graphql` antes de Apollo: un `GET` con un `Content-Type` que no es `application/json` recibe 415 | `tests/seguridad-graphql/get-con-content-type.test.ts` › `CA-19`, `CA-20` |
 | Un error de validación repite lo que mandó el cliente (fallas 5 a 7) | `validar` arma el mensaje sin el valor recibido | `tests/unitarios/errores.test.ts` › `CA-10` |
 | Un resolver se olvida de controlar el rol | `requiereSesion` y `requiereRol` son la única forma de obtener el usuario con permisos | `tests/unitarios/permisos.test.ts` › `CA-5` a `CA-9` |
 | Se rompe una corrección del TP4 | No se toca ninguna ruta, middleware ni test del TP4 | `CA-18` |
