@@ -83,14 +83,26 @@ Hacen falta al menos 5 entradas, y al menos 2 tienen que tratar las fallas 25 a 
   Con los otros nueve se hizo lo mismo. Sacar `unaSolaOperacion` pone en rojo CA-1 a CA-4 de la 029. Prender `allowBatchedHttpRequests` pone en rojo CA-7. Sacar el parser de 100 KB pone en rojo CA-1, CA-2, CA-4 y CA-5 de la 032.
 - **Qué aprendimos**: que todo esté en verde no dice que los tests midan algo. Un test que pasa en el commit del rojo se justifica en el PR, y se comprueba rompiendo a propósito lo que cuida. Lo confirmó la F10: al pasar `Mesa.pedidos` a DataLoader, un test de la falla 27 que espiaba una función que dejó de llamarse siguió en verde sin medir esa parte.
 
-## 5. Un test de otro dejó de medir sin ponerse en rojo
+## 5. Tests de autorización que pasaban por un `null` y falso positivo en `CMD-01`
 
-- **Fecha e integrante**: 17/12/2026, Ulises.
-- **Agente**: Claude Code con Claude Opus 5.5.
-- **Funcionalidad o falla**: F10, `specs/010-sin-n-mas-1`, y la falla 27, `specs/027-consultas-profundas`.
-- **Qué se le pidió**: pasar `Pedido.mesa`, `Pedido.items`, `ItemPedido.producto` y `Mesa.pedidos` a DataLoader, con la suite completa en verde.
-- **Qué devolvió**: los cuatro loaders y los resolvers cambiados. La consulta de referencia pasó de 101 consultas SQL a 4 y todo quedó en verde (PR #14).
-- **Qué estaba mal o era inseguro**: `Mesa.pedidos` dejó de llamar a `pedidos.listarDeMesa` y pasó a `pedidos.deMesas`. El CA-2 de la falla 27 («con profundidad 7 no corre ningún resolver») espiaba `listarDeMesa` y comprobaba que no se llamara. Desde el cambio no se llama nunca, así que esa mitad del test pasaba aunque se sacara la regla de profundidad. Además, al avisarlo, el agente escribió primero que el test «ya no mide nada», y era falso: la otra mitad, con el espía de `pedidos.obtener`, seguía midiendo.
-- **Cómo se detectó**: al revisar el diff de F10, buscando con `grep` dónde se usaban las funciones que quedaban sin llamar. El exceso del aviso, al releer el test antes de mandarlo.
-- **Cómo se corrigió**: el test es de Nacho y no se tocó desde F10. Se le avisó y en el PR #17 cambió el espía a `deMesas`; comprobó que puede fallar sacando la regla de profundidad sin commitear. `listarDeMesa` se borra cuando entre ese PR.
-- **Qué aprendimos**: un espía sobre una función que dejó de llamarse siempre da «no se llamó». Cuando un cambio deja una función sin uso, se buscan también los tests que la espían, no sólo el código que la llama.
+- **Fecha e integrante**: 20/12/2026, Ramiro.
+- **Agente**: Gemini.
+- **Funcionalidad o falla**: falla 30 (`specs/030-autorizacion-por-campo`), migración del panel a GraphQL (`specs/010-panel`) y checklist de seguridad (`scripts/check-security.ts`).
+- **Qué se le pidió**: diagnosticar por qué `CA-1` y `CA-2` de `#30` devolvían `undefined` en lugar de `UNAUTHENTICATED` / `FORBIDDEN`; armar la spec, los tests en rojo y los resolvers en verde de F10; migrar `admin.js` a `graphql.js`; y resolver el fallo de `CMD-01` en `check-security.ts`.
+- **Qué devolvió**:
+  - Para `#30`, propuso verificar la salida real de `CA-1` con `console.log` y luego crear un pedido real con mesa en `beforeAll` junto con `crearLoaders()` en el contexto.
+  - Para `F10`, generó `specs/010-panel/spec.md`, `tests/graphql/panel.test.ts` (6 tests en rojo) y los resolvers de `reporte.ts`, `usuario.ts`, `producto.ts` y `resena.ts`.
+  - Para `CHK`, primero propuso agregar `excepcion: /src[\\/]db\.ts$/` en `CMD-01` y, al ver que seguía fallando, cambió el patrón a `/(?<!\.)\bexec\s*\(|shell\s*:\s*true/`.
+- **Qué estaba mal o era inseguro**:
+  - En `#30`, la query `pedido(id: "1")` devolvía `null` en la base de prueba: GraphQL cortaba ahí sin ejecutar `Mesa.pedidos`, por lo que `CA-3` y `CA-4` pasaban en falso sin probar la autorización real.
+  - En `F10`, la IA asumió que existía `src/services/resenas.service.ts`, cuando el archivo real del proyecto es `src/services/comentarios.service.ts`.
+  - En `CHK`, la propiedad `excepcion` de `check-security.ts` se evalúa contra el **contenido** del archivo y no contra su **ruta**, por lo que `excepcion: /src[\\/]db\.ts$/` nunca coincidía con `src/db.ts`.
+- **Cómo se detectó**:
+  - En `#30`, ejecutando `vitest run -t CA-1` y leyendo el `stdout` del `console.log`, que mostró `"data": { "pedido": null }`.
+  - En `F10`, revisando la carpeta `src/services/` y comprobando que la gestión de reseñas está en `comentarios.service.ts`.
+  - En `CHK`, volviendo a correr `docker compose exec app npx tsx scripts/check-security.ts` y confirmando que `CMD-01` seguía marcando `src/db.ts:34  exec(`.
+- **Cómo se corrigió**:
+  - En `tests/seguridad-graphql/030-autorizacion-por-campo.test.ts`, se creó un pedido asociado a una mesa en `beforeAll` para asegurar que `Mesa.pedidos` se ejecute en los 4 casos (`4/4` en verde).
+  - En `src/graphql/resolvers/resena.ts`, se importó `src/services/comentarios.service.ts` para `eliminarResena`, dejando los 6 tests de `tests/graphql/panel.test.ts` en verde.
+  - En `scripts/check-security.ts`, se quitó la línea `excepcion` y se ajustó la regex de `CMD-01` a `/(?<!\.)\bexec\s*\(|shell\s*:\s*true/` para ignorar métodos `.exec(...)` (como `db.exec(...)`) sin dejar de detectar llamadas directas a `exec(...)` ni `shell: true`, logrando `37/37` controles críticos en verde.
+- **Qué aprendimos**: no hay que dar por bueno un test en verde ni una solución de la IA sin comprobar qué se está ejecutando realmente. En GraphQL, un `null` en un campo padre puede ocultar por completo la falta de autorización de un campo hijo; y en análisis estático, hay que verificar cómo evalúa el script cada regla antes de agregar excepciones.
