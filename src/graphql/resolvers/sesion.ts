@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
 import { crearSesion, destruirSesion } from '../../middleware/sesion';
+import { anotarIntento } from '../../services/intentos-login.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { UsuarioSesion } from '../../tipos';
-import { noAutenticado, validar } from '../errores';
+import { demasiadosIntentos, noAutenticado, validar } from '../errores';
 import type { Resolvers } from '../tipos.generados';
 
 const MAX_USUARIO = 50;
@@ -48,8 +49,12 @@ export const resolversDeSesion: Resolvers = {
       const usuario = validar(esquemaUsuario, args.usuario);
       const contrasena = validar(esquemaContrasena, args.contrasena);
 
+      const acertado = anotarIntento(ctx.req.ip ?? 'desconocida', usuario);
+      if (!acertado) throw demasiadosIntentos();
+
       const encontrado = await usuarios.autenticar(usuario, contrasena);
       if (!encontrado) throw noAutenticado(MENSAJE_CREDENCIALES);
+      acertado();
 
       const sesion: UsuarioSesion = {
         id: encontrado.id,

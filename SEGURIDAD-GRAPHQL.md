@@ -26,11 +26,22 @@ Se deshabilitó la introspección en la configuración de Apollo Server (`intros
 
 ### Qué es
 
+Con alias, un mismo campo se pide muchas veces en una sola petición. El límite de intentos del TP4 cuenta peticiones HTTP, así que no sirve para `login` por GraphQL.
+
 ### Cómo se observó
+
+En localhost se mandó una petición con cinco `login` con alias y contraseñas malas. Respondió un solo error (`path: ["a"]`) y `data: null`: como `login` es no nulo, el primer fallo corta las mutaciones siguientes. El problema real era otro: `/graphql` no tenía ningún límite de intentos, y las consultas con alias no tenían tope.
 
 ### Cómo se corrigió
 
+- `limitarAlias` (`src/graphql/seguridad.ts`): más de 5 alias por operación se rechaza antes de ejecutar, contando los fragmentos.
+- `services/intentos-login.service.ts`: 5 fallos por cuenta y 20 por IP cada 15 minutos, contados por intento y anotados antes de comprobar la contraseña.
+
+La ruta REST conserva su propio contador hasta que se borre.
+
 ### Qué test la cubre
+
+`tests/seguridad-graphql/026-abuso-de-alias.test.ts` (CA-1 a CA-9). Migra la prueba de fuerza bruta del TP4.
 
 ## Falla 27: Consultas profundas
 
