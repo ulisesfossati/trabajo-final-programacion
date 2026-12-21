@@ -81,15 +81,14 @@
   `;
 
   var MUTATION_LOGIN = `
-    mutation IniciarSesion($usuario: String!, $password: String!) {
-      iniciarSesion(usuario: $usuario, password: $password) {
-        id
-        usuario
-        nombre
-        rol
-      }
+  mutation IniciarSesion($usuario: String!, $contrasena: String!) {
+    login(usuario: $usuario, contrasena: $contrasena) {
+      id
+      usuario
+      rol
     }
-  `;
+  }
+`;
 
   var MUTATION_LOGOUT = `
     mutation CerrarSesion {
@@ -128,10 +127,6 @@
         mesa {
           numero
         }
-        cliente {
-          nombre
-          usuario
-        }
       }
     }
   `;
@@ -156,7 +151,6 @@
         }
         tamanio
         gramosCafe
-        precioBase
         precio
         descripcion
       }
@@ -243,9 +237,9 @@
 
     window.consultar(MUTATION_LOGIN, {
       usuario: $('#login-usuario').value,
-      password: $('#login-password').value,
+      contrasena: $('#login-password').value,
     }).then(function (data) {
-      usuario = data.iniciarSesion;
+      usuario = data.login;
       mostrarPanel();
     }).catch(function (err) {
       feedback(caja, 'No pudimos iniciar sesión: ' + (err.message || 'error desconocido'), false);
@@ -308,32 +302,30 @@
   }
 
   /* --------------------------------------------------------------- pedidos */
-  var ESTADOS_PEDIDO = ['abierto', 'preparando', 'listo', 'entregado'];
+  var ESTADOS_PEDIDO = ['pendiente', 'en_preparacion', 'listo', 'entregado'];
 
   function tablaPedidos(filas, conAcciones) {
-    if (!filas || filas.length === 0) return [crear('p', 'empty', 'No hay pedidos.')];
+  if (!filas || filas.length === 0) return [crear('p', 'empty', 'No hay pedidos.')];
 
-    var titulos = ['#', 'Mesa', 'Cliente', 'Estado', 'Total|num', 'Fecha'];
-    if (conAcciones) titulos.push('Acciones');
+  var titulos = ['#', 'Mesa', 'Estado', 'Total|num', 'Fecha'];
+  if (conAcciones) titulos.push('Acciones');
 
-    var cuerpo = crear('tbody', null, filas.map(function (p) {
-      var estadoActual = String(p.estado || '').toLowerCase();
-      var claseEstado = ESTADOS_PEDIDO.indexOf(estadoActual) >= 0 ? ' badge-' + estadoActual : '';
-      var mesa = p.mesa ? p.mesa.numero : '—';
-      var cliente = p.cliente ? (p.cliente.nombre || p.cliente.usuario) : '—';
-      var celdas = [
-        celda(p.id),
-        celda(mesa),
-        celda(cliente),
-        celda(crear('span', 'badge' + claseEstado, estadoActual)),
-        celda(money(p.total), 'num'),
-        celda(new Date(p.creadoEn).toLocaleString('es-AR')),
-      ];
-      if (conAcciones) {
-        celdas.push(celda(selector('sel-estado', 'data-pedido', p.id, ESTADOS_PEDIDO, estadoActual)));
-      }
-      return crear('tr', null, celdas);
-    }));
+  var cuerpo = crear('tbody', null, filas.map(function (p) {
+    var estadoActual = String(p.estado || '').toLowerCase();
+    var claseEstado = ESTADOS_PEDIDO.indexOf(estadoActual) >= 0 ? ' badge-' + estadoActual : '';
+    var mesa = p.mesa ? p.mesa.numero : '-';
+    var celdas = [
+      celda(p.id),
+      celda(mesa),
+      celda(crear('span', 'badge' + claseEstado, estadoActual)),
+      celda(money(p.total), 'num'),
+      celda(new Date(p.creadoEn).toLocaleString('es-AR')),
+    ];
+    if (conAcciones) {
+      celdas.push(celda(selector('sel-estado', 'data-pedido', p.id, ESTADOS_PEDIDO, estadoActual)));
+    }
+    return crear('tr', null, celdas);
+  }));
 
     return [encabezado(titulos), cuerpo];
   }
