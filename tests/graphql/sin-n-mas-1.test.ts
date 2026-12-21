@@ -10,6 +10,13 @@ import type { Producto } from '../../src/tipos';
 import { barista } from './ayudas';
 import { ejecutar, ESPRESSO_MEDIANO_COLOMBIA, idDeMesa, idDeProducto, MUFFIN } from './ayudas-pedidos';
 
+// db.query envuelto para leer el SQL de cada consulta: el namespace ESM de db no
+// se puede espiar, y con la base en memoria (PGlite) pool.query no se usa.
+vi.mock('../../src/db', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../src/db')>();
+  return { ...original, query: vi.fn(original.query) };
+});
+
 const TORTA = 'Porción de torta selva negra';
 
 /** Cada pedido lleva los mismos tres productos: entre pedidos se repiten. */
@@ -51,20 +58,23 @@ interface Consulta {
   parametros: unknown[];
 }
 
-/** Ejecuta la operación contando las consultas SQL que llegan al pool, y sólo esas. */
-async function contandoConsultas<T>(operacion: () => Promise<T>): Promise<{ resultado: T; consultas: Consulta[] }> {
-  // db.query pasa siempre por pool.query; el namespace ESM de db no se puede espiar.
-  const espia = vi.spyOn(db.pool, 'query');
-  try {
-    const resultado = await operacion();
-    const consultas = espia.mock.calls.map((llamada): Consulta => {
-      const [texto, parametros] = llamada as unknown as [string, unknown[] | undefined];
-      return { sql: texto.replace(/\s+/g, ' ').trim(), parametros: parametros ?? [] };
-    });
-    return { resultado, consultas };
-  } finally {
-    espia.mockRestore();
-  }
+/**
+ * Ejecuta la operación y devuelve cuántas consultas SQL hizo, según el contador
+ * de db.ts, y el SQL de cada una. Sólo cuenta lo que pasa durante la operación.
+ */
+async function contandoConsultas<T>(
+  operacion: () => Promise<T>
+): Promise<{ resultado: T; cantidad: number; consultas: Consulta[] }> {
+  const llamadas = vi.mocked(db.query).mock.calls;
+  const desde = llamadas.length;
+  db.reiniciarContadorConsultas();
+  const resultado = await operacion();
+  const cantidad = db.obtenerCantidadConsultas();
+  const consultas = llamadas.slice(desde).map(([texto, parametros]): Consulta => ({
+    sql: texto.replace(/\s+/g, ' ').trim(),
+    parametros: parametros ?? [],
+  }));
+  return { resultado, cantidad, consultas };
 }
 
 /** El primer parámetro que es una lista: las claves de una consulta por lote. */
@@ -113,12 +123,13 @@ describe('sin n+1: la consulta de referencia', () => {
   it('CA-1: 20 pedidos con items y mesas se resuelven en 4 consultas como maximo', async () => {
     await crearPedidos(20);
 
-    const { resultado, consultas } = await contandoConsultas(() => referencia());
+    const { resultado, cantidad, consultas } = await contandoConsultas(() => referencia());
 
     expect(resultado.errors).toBeUndefined();
     expect(resultado.data?.pedidos).toHaveLength(20);
     expect(resultado.data?.pedidos.every((p) => p.items.length === 3 && p.mesa !== null)).toBe(true);
-    expect(consultas.length).toBeLessThanOrEqual(4);
+    expect(cantidad).toBeGreaterThan(0);
+    expect(cantidad).toBeLessThanOrEqual(4);
 
     // CA-3 en la consulta real: los productos se piden una sola vez y sin ids repetidos.
     const deProductos = consultas.filter((c) => /\bfrom productos\b/i.test(c.sql));
@@ -139,7 +150,8 @@ describe('sin n+1: la consulta de referencia', () => {
     const conVeinte = await contandoConsultas(() => referencia());
     expect(conVeinte.resultado.data?.pedidos).toHaveLength(20);
 
-    expect(conVeinte.consultas.length).toBe(conCinco.consultas.length);
+    expect(conCinco.cantidad).toBeGreaterThan(0);
+    expect(conVeinte.cantidad).toBe(conCinco.cantidad);
   });
 });
 
