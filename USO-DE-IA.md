@@ -106,3 +106,27 @@ Hacen falta al menos 5 entradas, y al menos 2 tienen que tratar las fallas 25 a 
   - En `src/graphql/resolvers/resena.ts`, se importó `src/services/comentarios.service.ts` para `eliminarResena`, dejando los 6 tests de `tests/graphql/panel.test.ts` en verde.
   - En `scripts/check-security.ts`, se quitó la línea `excepcion` y se ajustó la regex de `CMD-01` a `/(?<!\.)\bexec\s*\(|shell\s*:\s*true/` para ignorar métodos `.exec(...)` (como `db.exec(...)`) sin dejar de detectar llamadas directas a `exec(...)` ni `shell: true`, logrando `37/37` controles críticos en verde.
 - **Qué aprendimos**: no hay que dar por bueno un test en verde ni una solución de la IA sin comprobar qué se está ejecutando realmente. En GraphQL, un `null` en un campo padre puede ocultar por completo la falta de autorización de un campo hijo; y en análisis estático, hay que verificar cómo evalúa el script cada regla antes de agregar excepciones.
+
+## 6. El mensaje del `limit` cambiaba según la capa que lo cortaba
+
+- **Fecha e integrante**: 17/12/2026, Nacho.
+- **Agente**: Claude Code con Claude Opus 5.5.
+- **Funcionalidad o falla**: falla 28, `specs/028-consultas-costosas`, CA-4 y CA-5. Choca con `specs/005-seguir-pedido` y `specs/006-cola-de-la-barra`.
+- **Qué se le pidió**: la spec de la falla 28 y su implementación con TDD: un plugin que rechace un `limit` fuera de 1 a 50 en cualquier lista antes de ejecutar la consulta.
+- **Qué devolvió**: la spec 028 y el plugin `limitarCosto`, con el mensaje «El límite de una lista debe estar entre 1 y 50.». Las specs 005 y 006, que el mismo agente había escrito un rato antes, piden «El límite debe estar entre 1 y 50.» para el mismo caso.
+- **Qué estaba mal o era inseguro**: el mismo error salía con dos textos distintos según qué capa lo cortara. El plugin corre antes que los resolvers, así que al registrarlo, `pedidos` y `Mesa.pedidos` empezaron a responder con el texto de la 028 y dejaron de cumplir sus propias specs. Al escribir la 028, el agente no buscó cómo nombraban ese error las specs anteriores.
+- **Cómo se detectó**: al pasar la 028 a verde se cayeron dos tests de otras funcionalidades que ya estaban en verde: CA-9 de la 005 (`tests/graphql/seguir-pedido.test.ts`) y CA-12 de la 006 (`tests/graphql/cola-de-la-barra.test.ts`), con `expected 'El límite de una lista debe estar ent…' to be 'El límite debe estar entre 1 y 50.'`.
+- **Cómo se corrigió**: en el orden que pide AGENTS.md y sin tocar los tests de la 005 ni de la 006. Primero se corrigió la spec (commit `spec: un solo mensaje para el limit fuera de rango`), que además deja escrito que el plugin y el resolver usan el mismo mensaje. Después se corrigió el test de la 028 (commit `test: mensaje del limit segun la spec`) y al final el código (commit `feat: consultas costosas (verde)`). Entró con el PR #10.
+- **Qué aprendimos**: si dos capas cortan el mismo error, el mensaje tiene que ser uno solo, porque quien llama no sabe qué capa le respondió. Antes de escribir un mensaje de error en una spec, se busca en `specs/` si otra ya lo define.
+
+## 7. Un espía del CA-2 de la falla 27 que dejó de medir
+
+- **Fecha e integrante**: 17/12/2026 y 18/12/2026, Nacho.
+- **Agente**: Claude Code con Claude Opus 5.5.
+- **Funcionalidad o falla**: falla 27, `specs/027-consultas-profundas`, CA-2.
+- **Qué se le pidió**: el test de CA-2: con una consulta de profundidad 7 no corre ningún resolver.
+- **Qué devolvió**: un test con dos espías, `vi.spyOn(pedidos, 'obtener')` para `pedido(id)` y `vi.spyOn(pedidos, 'listarDeMesa')` para `Mesa.pedidos`, que comprueba que no se llamó ninguno de los dos.
+- **Qué estaba mal o era inseguro**: en el rojo, el test falló por el primer `expect` (`expected "obtener" to not be called at all, but actually been called 1 times`). Un `expect` que falla corta el test, así que nunca se vio fallar el de `listarDeMesa`. Cuando la F10 pasó `Mesa.pedidos` a DataLoader, `listarDeMesa` dejó de llamarse y ese `expect` pasaba siempre: la mitad del CA-2 seguía en verde sin medir nada.
+- **Cómo se detectó**: lo avisó Ulises al preparar la F10 (PR #14). No lo detectó ningún test.
+- **Cómo se corrigió**: con el #14 en `main`, el espía pasó a `deMesas`, la función que llama el loader (commit `test: ca-2 de profundidad espia deMesas`, PR #17). La spec no cambió, porque dice que no corre ningún resolver sin nombrar funciones. Para comprobar que ahora mide, se sacó la regla de profundidad sin commitear y el test falló con `expected "deMesas" to not be called at all, but actually been called 1 times`. Después Ulises borró `listarDeMesa` (PR #29).
+- **Qué aprendimos**: si un test tiene varios `expect`, el rojo muestra sólo el primero que falla, así que cada uno se comprueba por separado. Además, un espía sobre una función que ya no se llama siempre da «no se llamó». Por eso AGENTS.md pide buscar los espías cuando un cambio deja una función sin llamar.
