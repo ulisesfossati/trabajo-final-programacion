@@ -253,11 +253,27 @@ Se protegió el resolver de campo `Mesa.pedidos` en `src/graphql/resolvers/mesa.
 
 ### Qué es
 
+Aunque la introspección esté apagada (falla 25), GraphQL ayuda a quien escribe mal un campo: el error sugiere el nombre correcto. Con eso se reconstruye el esquema de a pedazos. Además, los errores traían el `stacktrace` con rutas internas del servidor, y un error no previsto repetía su mensaje original, que puede incluir SQL.
+
 ### Cómo se observó
+
+En localhost se pidió un campo mal escrito:
+
+```graphql
+mutation { cambiarRo(usuarioId: "1", rol: ADMIN) { id } }
+```
+
+La respuesta decía `Cannot query field "cambiarRo" on type "Mutation". Did you mean "cambiarRol"?` y traía un `stacktrace` con rutas como `/home/.../node_modules/graphql/validation/...`. Hasta un error esperado como «Necesitás iniciar sesión.» llevaba el stack, con las rutas de `errores.ts`.
 
 ### Cómo se corrigió
 
+- `formatearError` (`src/graphql/seguridad.ts`, bloque 31): quita el `stacktrace`; todo error sin un código esperado sale como `INTERNAL_SERVER_ERROR` con el mensaje «Ocurrió un error inesperado. Probá de nuevo.» (el detalle va al log del servidor); y en producción borra la sugerencia «Did you mean».
+- `servidor.ts`: `includeStacktraceInErrorResponses: false` y el entorno se pasa a `formatError`.
+
 ### Qué test la cubre
+
+- `tests/unitarios/formatear-error.test.ts`: CA-1 a CA-4 sobre la función.
+- `tests/seguridad-graphql/031-errores-sin-pistas.test.ts`: con el servidor en producción, un campo mal escrito no sugiere nada (CA-4), no hay `stacktrace` (CA-3) y un fallo de SQL simulado en un resolver no llega al cliente (CA-5).
 
 ## Falla 32: Tamaño de petición sin límite
 

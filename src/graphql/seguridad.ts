@@ -278,7 +278,37 @@ export const reglasDeValidacion: ValidationRule[] = [
   // Falla 28 (specs/028): el costo necesita las variables y va en pluginsDeSeguridad.
 ];
 
-// Falla 31 (specs/031): ocultar el stack, el detalle interno y las sugerencias de campos.
-export function formatearError(formateado: GraphQLFormattedError): GraphQLFormattedError {
-  return formateado;
+/* -----------------------------------------------------------------------------
+ * Falla 31 (specs/031): errores sin stack, sin detalle interno y sin sugerencias.
+ * -------------------------------------------------------------------------- */
+
+const MENSAJE_INESPERADO = 'Ocurrió un error inesperado. Probá de nuevo.';
+const CODIGOS_ESPERADOS = new Set([
+  'BAD_USER_INPUT',
+  'NOT_FOUND',
+  'UNAUTHENTICATED',
+  'FORBIDDEN',
+  'TOO_MANY_REQUESTS',
+  'GRAPHQL_VALIDATION_FAILED',
+  'GRAPHQL_PARSE_FAILED',
+  'BAD_REQUEST',
+]);
+
+export function formatearError(
+  formateado: GraphQLFormattedError,
+  entorno = process.env.NODE_ENV,
+  original?: unknown
+): GraphQLFormattedError {
+  const { stacktrace: _stack, ...extensiones } = (formateado.extensions ?? {}) as Record<string, unknown>;
+  const codigo = typeof extensiones.code === 'string' ? extensiones.code : undefined;
+
+  if (!codigo || !CODIGOS_ESPERADOS.has(codigo)) {
+    // El detalle (SQL, rutas) queda en el log del servidor y no viaja al cliente.
+    if (entorno !== 'test') console.error('[graphql] error inesperado:', original ?? formateado.message);
+    return { ...formateado, message: MENSAJE_INESPERADO, extensions: { code: 'INTERNAL_SERVER_ERROR' } };
+  }
+
+  // Sin introspección, la sugerencia «Did you mean» igual deja descubrir el esquema.
+  const mensaje = entorno === 'production' ? formateado.message.replace(/\s*Did you mean .*$/, '') : formateado.message;
+  return { ...formateado, message: mensaje, extensions: extensiones };
 }
