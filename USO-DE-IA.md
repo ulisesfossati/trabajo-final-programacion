@@ -130,3 +130,32 @@ Hacen falta al menos 5 entradas, y al menos 2 tienen que tratar las fallas 25 a 
 - **Cómo se detectó**: lo avisó Ulises al preparar la F10 (PR #14). No lo detectó ningún test.
 - **Cómo se corrigió**: con el #14 en `main`, el espía pasó a `deMesas`, la función que llama el loader (commit `test: ca-2 de profundidad espia deMesas`, PR #17). La spec no cambió, porque dice que no corre ningún resolver sin nombrar funciones. Para comprobar que ahora mide, se sacó la regla de profundidad sin commitear y el test falló con `expected "deMesas" to not be called at all, but actually been called 1 times`. Después Ulises borró `listarDeMesa` (PR #29).
 - **Qué aprendimos**: si un test tiene varios `expect`, el rojo muestra sólo el primero que falla, así que cada uno se comprueba por separado. Además, un espía sobre una función que ya no se llama siempre da «no se llamó». Por eso AGENTS.md pide buscar los espías cuando un cambio deja una función sin llamar.
+
+## 8. La falla 26 no se explotaba como decía el reparto, y los tests agarraron tres errores del agente
+
+- **Fecha e integrante**: 21/12/2026, Fede.
+- **Agente**: Claude (claude.ai, Claude Sonnet 5.5).
+- **Funcionalidad o falla**: falla 26, `specs/026-abuso-de-alias`.
+- **Qué se le pidió**: la spec, los tests en rojo y el código de la falla 26: un tope de alias por operación y el límite de intentos del login contado por intento y no por petición HTTP.
+- **Qué devolvió**: la spec con 9 criterios, un test con los 9 en rojo, la regla `limitarAlias` y un servicio `intentos-login.service.ts`.
+- **Qué estaba mal o era inseguro**:
+  - La premisa del reparto decía que cinco `login` con alias «pasan los cinco intentos». Al probarlo a mano, la respuesta trajo un solo error (`path: ["a"]`) y `data: null`: como `login` es no nulo, el primer fallo corta las mutaciones siguientes. La falla real era otra: `/graphql` no tenía ningún límite de intentos. Con una spy sobre `usuarios.autenticar` se confirmó que corría una sola vez.
+  - La spec esperaba `BAD_USER_INPUT` para el rechazo por alias, pero el motor responde `GRAPHQL_VALIDATION_FAILED`.
+  - El CA-4 pedía seis intentos «en dos peticiones», lo cual no puede pasar por lo anterior.
+  - El test importaba `ejecutar` y `codigoDe` de un archivo que no los exporta, así que el primer «rojo» fallaba por el import y no por el criterio.
+  - Los dos primeros commits quedaron con el trailer escrito literal (`$\n\nCo-Authored-By`) en lugar del salto de línea.
+- **Cómo se detectó**: el primer rojo falló en los nueve tests y también el CA-2, que debía pasar; eso delató el import. El `GRAPHQL_VALIDATION_FAILED` apareció al pasar a verde. El trailer roto se vio con `git log`.
+- **Cómo se corrigió**: dos commits `spec:` (el código de validación y el CA-4), un `test:` que corrige el import y la reescritura de los dos mensajes de commit (nada estaba subido todavía). El servicio anota el intento antes de comprobar la contraseña y lo devuelve si era correcto; el CA-8 lo cubre con 8 intentos simultáneos, de los cuales sólo 5 llegan a comparar la contraseña.
+- **Qué aprendimos**: hay que reproducir la falla antes de especificarla. La spec nació de una hipótesis que no se cumplía, y el rojo sirve sólo si falla por el motivo correcto: hay que leer por qué falla cada test.
+
+## 9. Ids que no coincidían entre el HTML y el JS del login del sitio
+
+- **Fecha e integrante**: 21/12/2026, Fede.
+- **Agente**: Claude (claude.ai, Claude Sonnet 5.5).
+- **Funcionalidad o falla**: F7, parte del sitio (`specs/007-resenas`).
+- **Qué se le pidió**: sumar el login al sitio y pasar las reseñas de `app.js` a operaciones con nombre, con `textContent`.
+- **Qué devolvió**: un `app.js` sin `fetch` propio y un `index.html` con el formulario de login y el de reseña.
+- **Qué estaba mal o era inseguro**: el primer borrador de `index.html` dejaba un `<div id="login-card" hidden>` vacío y `mostrarSesion` mostraba y ocultaba `#login-card` y `#resena-card`, que no eran los ids de los formularios (`#form-login`, `#form-resena`). El sitio habría quedado con el login siempre visible o siempre oculto. Además, el nombre del usuario en «Publicás como…» estaba bien con `textContent`, pero nada del test lo vigilaba.
+- **Cómo se detectó**: releyendo el diff antes de commitear. Los seis tests del sitio (CA-10 a CA-15) estaban en verde y no lo agarraban, porque leen el código como texto y no corren la pantalla.
+- **Cómo se corrigió**: se unificaron los ids y se borró el `div` vacío, en el mismo commit `feat: login y resenas del sitio por graphql (verde)`. Quedó el recorrido a mano (login, reseña, logout, con la consola abierta) como la prueba que falta.
+- **Qué aprendimos**: un test que mira el código como texto no prueba que la pantalla funcione. Para lo que se ve hay que abrir el navegador, o escribir el E2E.
