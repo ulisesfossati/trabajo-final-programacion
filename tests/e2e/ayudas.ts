@@ -1,10 +1,12 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
- * Clave de la barista en el servidor que levanta playwright.config.ts. No es
- * una clave real: sólo existe en la base en memoria de los E2E.
+ * Claves de la barista y del cliente en el servidor que levanta
+ * playwright.config.ts. No son claves reales: sólo existen en la base en
+ * memoria de los E2E.
  */
 export const CLAVE_BARISTA = 'barista-e2e';
+export const CLAVE_CLIENTE = 'cliente-e2e';
 
 /** resetear y sembrar (spec 000, HU-3): cada recorrido arranca con los mismos datos. */
 export async function reiniciarDatos(request: APIRequestContext): Promise<void> {
