@@ -22,22 +22,21 @@ export const esquemaResena = z.object({
 
 const esquemaLimite = z.number({ error: MENSAJE_LIMITE }).int({ error: MENSAJE_LIMITE }).min(1, { error: MENSAJE_LIMITE }).max(50, { error: MENSAJE_LIMITE });
 
-function aResena(c: { id: number; autor: string | null; texto: string | null; calificacion: number | null; creado_en: Date | string }) {
-  return {
-    id: String(c.id),
-    autor: c.autor ?? '',
-    texto: c.texto ?? '',
-    puntaje: Number(c.calificacion),
-    creadaEn: c.creado_en instanceof Date ? c.creado_en.toISOString() : String(c.creado_en),
-  };
-}
-
 /** Resena: resenas, crearResena y eliminarResena. */
 export const resolversDeResena: Resolvers = {
+    // Los resolvers devuelven la fila de comentarios (codegen.ts mapea Resena a
+    // Comentario); acá se traduce a los campos del esquema.
+    Resena: {
+        id: (c) => String(c.id),
+        autor: (c) => c.autor ?? '',
+        texto: (c) => c.texto ?? '',
+        puntaje: (c) => Number(c.calificacion),
+        creadaEn: (c) => (c.creado_en instanceof Date ? c.creado_en.toISOString() : String(c.creado_en)),
+    },
     Query: {
         resenas: async (_raiz, args) => {
             const limite = validar(esquemaLimite, args.limit ?? 20);
-            return (await comentarios.listar(limite)).map(aResena);
+            return comentarios.listar(limite);
         },
     },
     Mutation: {
@@ -49,7 +48,7 @@ export const resolversDeResena: Resolvers = {
                 texto: datos.texto,
                 calificacion: datos.puntaje,
             });
-            return aResena(creada);
+            return creada;
         },
         eliminarResena: async (_raiz, { id }, ctx) => {
         requiereRol(ctx, 'admin');
