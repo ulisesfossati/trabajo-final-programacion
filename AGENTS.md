@@ -29,7 +29,7 @@ docker compose exec app npm run test:seguridad    # batería de seguridad (TP4 +
 docker compose exec app npm run check:security    # análisis estático de seguridad
 npm run codegen                                   # regenera los tipos a partir del esquema
 npm run typecheck                                 # tsc --noEmit
-npm run test:e2e                                  # Playwright, con la app levantada
+npm run test:e2e                                  # Playwright en la máquina: levanta su propio servidor (puerto 3100, base en memoria)
 ```
 
 Después de cambiar `package.json` o `docker/initdb/` hay que reconstruir:

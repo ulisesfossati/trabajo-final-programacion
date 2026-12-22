@@ -35,7 +35,7 @@ migrar.
 | Seguridad (batería del TP4 y fallas 25 a 32) | `docker compose exec app npm run test:seguridad` |
 | Análisis estático de seguridad | `docker compose exec app npm run check:security` |
 | Tipos | `docker compose exec app npm run typecheck` |
-| E2E (Playwright, con la app levantada) | `npm run test:e2e` |
+| E2E (Playwright, en la máquina: levanta su propio servidor) | `npm run test:e2e` |
 
 > **Hay que recrear el volumen de la base una vez.** La tabla `mesas` se crea en
 > `docker/initdb/`, que sólo corre con el volumen vacío:
@@ -305,10 +305,16 @@ Los niveles y sus comandos están en la tabla de
 | `tests/{productos,pedidos,auth,reportes}.test.ts` | Los tests funcionales del TP4, por las rutas REST, hasta que se borren | `npm test` |
 | `tests/seguridad-graphql/` | La batería del TP4 por `/graphql` y los tests de las fallas nuevas (25 a 32) | `npm run test:seguridad` |
 | `tests/seguridad*` | La batería de seguridad del TP4, por las rutas REST | `npm run test:seguridad` |
+| `tests/e2e/` | Dos recorridos en el navegador: un cliente arma y envía un pedido; la barista lo ve en la cola y lo pasa a LISTO | `npm run test:e2e` |
 
 Los tests nuevos nombran el criterio de su spec (`CA-3: …`), así se puede ir
 de `specs/NNN-nombre/spec.md` a su test y al revés. Las dos baterías tienen que
 estar en verde en `main`: un test de seguridad en rojo es una falla abierta.
+
+Los E2E corren en la máquina, no en el contenedor: hace falta `npm install` y, la
+primera vez, `npx playwright install chromium`. Levantan su propio servidor en el
+puerto 3100 con `NODE_ENV=test` y la base en memoria, y antes de cada recorrido
+llaman a `resetear` y `sembrar`. La base de Docker no se toca.
 
 ### Correr la checklist de seguridad
 
