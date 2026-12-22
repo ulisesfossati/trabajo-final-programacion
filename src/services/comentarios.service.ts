@@ -29,10 +29,11 @@ export interface NuevoComentario {
  */
 
 /** Lista todos los comentarios, del más nuevo al más viejo. */
-export async function listar(): Promise<Comentario[]> {
-  const { rows } = await db.query<Comentario>(
-    'SELECT * FROM comentarios ORDER BY id DESC'
-  );
+export async function listar(limite?: number): Promise<Comentario[]> {
+  const { rows } =
+    limite === undefined
+      ? await db.query<Comentario>('SELECT * FROM comentarios ORDER BY id DESC')
+      : await db.query<Comentario>('SELECT * FROM comentarios ORDER BY id DESC LIMIT $1', [limite]);
   return rows;
 }
 
