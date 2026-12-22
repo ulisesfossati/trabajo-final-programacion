@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { CLAVE_BARISTA } from './tests/e2e/ayudas';
+import { CLAVE_BARISTA, CLAVE_CLIENTE } from './tests/e2e/ayudas';
 
 const PUERTO = 3100;
 
@@ -29,6 +29,7 @@ export default defineConfig({
       DB_USER: 'e2e',
       DB_PASSWORD: 'e2e',
       CLAVE_BARISTA,
+      CLAVE_CLIENTE,
     },
   },
 });
