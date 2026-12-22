@@ -4,7 +4,6 @@
 (function () {
   'use strict';
 
-  var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
 
   // Operaciones de GraphQL: constantes con nombre, los valores van en variables.
@@ -20,6 +19,15 @@
   var CREAR_PEDIDO = [
     'mutation CrearPedido($input: NuevoPedidoInput!) {',
     '  crearPedido(input: $input) { id estado total mesa { numero } }',
+    '}',
+  ].join('\n');
+
+  var RESENAS_DEL_SITIO = 'query ResenasDelSitio { resenas(limit: 20) { id autor texto puntaje } }';
+
+  // El autor sale de la sesión (specs/007): el sitio no lo manda.
+  var CREAR_RESENA = [
+    'mutation CrearResena($texto: String!, $puntaje: Int!) {',
+    '  crearResena(texto: $texto, puntaje: $puntaje) { id }',
     '}',
   ].join('\n');
 
@@ -71,49 +79,6 @@
   /** Párrafo de "lista vacía" con el estilo del sitio. */
   function vacio(texto) {
     return crear('p', 'empty', texto);
-  }
-
-  /* ------------------------------------------------------------ anti-CSRF */
-  // El token se pide una vez a GET /api/csrf-token y se manda en la cabecera
-  // X-CSRF-Token en cada POST/PUT/PATCH/DELETE (#8).
-  var tokenCsrf = null;
-
-  function obtenerTokenCsrf() {
-    if (!tokenCsrf) {
-      tokenCsrf = fetch(API + '/csrf-token', { credentials: 'same-origin' })
-        .then(function (res) { return res.json(); })
-        .then(function (data) { return data.token || ''; })
-        .catch(function () { tokenCsrf = null; return ''; });
-    }
-    return tokenCsrf;
-  }
-
-  function api(url, opciones) {
-    opciones = opciones || {};
-    var metodo = (opciones.method || 'GET').toUpperCase();
-    var cambiaEstado = metodo !== 'GET' && metodo !== 'HEAD';
-
-    return (cambiaEstado ? obtenerTokenCsrf() : Promise.resolve(null)).then(function (token) {
-      if (token) {
-        opciones.headers = Object.assign({}, opciones.headers, { 'X-CSRF-Token': token });
-      }
-      return fetch(API + url, opciones);
-    }).then(function (res) {
-      // Si el token venció (por ejemplo, se borraron las cookies), se pide otro
-      // para la próxima vez.
-      if (res.status === 403 && cambiaEstado) tokenCsrf = null;
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
-    });
   }
 
   function guardarCarrito() {
@@ -338,18 +303,18 @@
 
   /* --------------------------------------------------------------- reseñas */
   function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
-      var cont = $('#lista-resenas');
-      if (!resp.ok || !resp.data.comentarios || resp.data.comentarios.length === 0) {
+    var cont = $('#lista-resenas');
+    return consultar(RESENAS_DEL_SITIO).then(function (data) {
+      if (data.resenas.length === 0) {
         reemplazar(cont, [vacio('Todavía no hay reseñas. ¡Sé el primero!')]);
         return;
       }
       // Corrección XSS almacenado (#6): autor y texto vienen de la base,
       // escritos por cualquier visitante. Se pintan con textContent, así que
       // una reseña con "<script>" se lee como texto y no se ejecuta.
-      reemplazar(cont, resp.data.comentarios.map(function (c) {
+      reemplazar(cont, data.resenas.map(function (c) {
         // La calificación se acota a 0..5 por si en la base quedó algo raro.
-        var n = Math.max(0, Math.min(5, Math.floor(Number(c.calificacion) || 0)));
+        var n = Math.max(0, Math.min(5, Math.floor(Number(c.puntaje) || 0)));
         return crear('article', 'review', [
           crear('div', 'review-head', [
             crear('span', 'review-author', c.autor),
@@ -358,6 +323,8 @@
           crear('p', 'review-text', c.texto),
         ]);
       }));
+    }).catch(function () {
+      reemplazar(cont, [vacio('No pudimos cargar las reseñas.')]);
     });
   }
 
@@ -367,20 +334,19 @@
     feedback.className = 'form-feedback';
     feedback.textContent = 'Publicando…';
 
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
+    consultar(CREAR_RESENA, {
       texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+      puntaje: Number($('#resena-calificacion').value),
+    }).then(function () {
       feedback.className = 'form-feedback is-ok';
       feedback.textContent = '¡Gracias por tu reseña!';
       $('#form-resena').reset();
       cargarReseñas();
+    }).catch(function (error) {
+      feedback.className = 'form-feedback is-error';
+      feedback.textContent = error.codigo === 'UNAUTHENTICATED'
+        ? 'Para publicar una reseña tenés que iniciar sesión.'
+        : 'No se pudo publicar: ' + error.message;
     });
   }
 
