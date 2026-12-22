@@ -75,7 +75,7 @@ export const resolversDeProducto: Resolvers = {
       return catalogo.crear({
         nombre: datos.nombre,
         tipo: datos.tipo,
-        variedad: datos.origen ?? undefined,
+        variedad: (datos.origen as Variedad | undefined) ?? undefined,
         tamano: datos.tamanio ?? undefined,
         gramos: datos.gramosCafe ?? undefined,
         precio_base: datos.precioBase,
@@ -91,7 +91,7 @@ export const resolversDeProducto: Resolvers = {
       const actualizado = await catalogo.actualizar(id, {
         nombre: datos.nombre,
         tipo: datos.tipo,
-        variedad: datos.origen ?? undefined,
+        variedad: (datos.origen as Variedad | undefined) ?? undefined,
         tamano: datos.tamanio ?? undefined,
         gramos: datos.gramosCafe ?? undefined,
         precio_base: datos.precioBase,

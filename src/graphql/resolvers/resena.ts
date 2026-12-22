@@ -51,24 +51,15 @@ export const resolversDeResena: Resolvers = {
             return creada;
         },
         eliminarResena: async (_raiz, { id }, ctx) => {
-        requiereRol(ctx, 'admin');
-        if (!esquemaId.safeParse(id).success) {
-            throw errorDeEntrada('ID de reseña inválido.');
-        }
-        const eliminada = await comentarios.eliminar(id);
-        if (!eliminada) {
-            throw noEncontrado('Reseña no encontrada.');
-        }
-        return {
-            id: String(eliminada.id),
-            autor: eliminada.autor,
-            texto: eliminada.texto,
-            puntaje: Number(eliminada.calificacion),
-            creadaEn:
-            eliminada.creado_en instanceof Date
-                ? eliminada.creado_en.toISOString()
-                : String(eliminada.creado_en),
-        };
+            requiereRol(ctx, 'admin');
+            if (!esquemaId.safeParse(id).success) {
+                throw errorDeEntrada('ID de reseña inválido.');
+            }
+            const eliminada = await comentarios.eliminar(id);
+            if (!eliminada) {
+                throw noEncontrado('Reseña no encontrada.');
+            }
+            return eliminada;
         },
     },
 };

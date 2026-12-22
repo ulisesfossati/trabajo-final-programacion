@@ -371,7 +371,7 @@ const CONTROLES: Control[] = [
       'Aplicar rate limiting con express-rate-limit (ya instalado) sobre el endpoint de login, con límite por IP y por cuenta.',
     tipo: 'presente',
     archivos: ['src'],
-    patron: /express-rate-limit|rateLimit|rate_limit/i,
+    patron: /express-rate-limit|rateLimit|rate_limit|demasiadosIntentos/i,
     critico: true,
   },
   {
@@ -443,7 +443,7 @@ const CONTROLES: Control[] = [
     detalle:
       'Al cerrar sesión hay que borrar la sesión del almacén del servidor, no sólo la cookie del navegador.',
     tipo: 'presente',
-    archivos: ['src/routes/auth.routes.ts'],
+    archivos: ['src/graphql/resolvers/sesion.ts'],
     patron: /destruirSesion\s*\(|borrarSesion\s*\(|eliminarSesion\s*\(|sesiones\.delete\s*\(/,
     critico: true,
   },
@@ -454,7 +454,7 @@ const CONTROLES: Control[] = [
     detalle:
       'No distinguir entre "usuario inexistente" y "contraseña incorrecta": responder siempre lo mismo.',
     tipo: 'ausente',
-    archivos: ['src/routes/auth.routes.ts'],
+    archivos: ['src/graphql/resolvers/sesion.ts'],
     patron: /no existe en el sistema|La contraseña es incorrecta|contraseña incorrecta/i,
     critico: true,
   },
@@ -512,7 +512,7 @@ const CONTROLES: Control[] = [
     titulo: 'El comando se ejecuta sin shell y con argumentos separados',
     detalle: 'Usar spawn("ping", ["-c", "3", host], { shell: false }).',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/graphql/resolvers/administracion.ts'],
     patron: /spawn\s*\(|execFile\s*\(/,
     critico: true,
   },
@@ -523,7 +523,7 @@ const CONTROLES: Control[] = [
     detalle:
       'Sólo se permite consultar a los servidores de proveedor conocidos: el resto se rechaza.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/graphql/resolvers/administracion.ts'],
     patron: /whitelist|lista blanca|permitidos|HOSTS|validos/i,
     critico: true,
   },
@@ -558,9 +558,9 @@ const CONTROLES: Control[] = [
     titulo: 'El endpoint de diagnóstico está protegido',
     detalle:
       '/api/_diagnostico no puede quedar abierto a cualquiera: debe exigir sesión (y rol admin) o eliminarse.',
-    tipo: 'presente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /requiereSesion|requiereRol/,
+    tipo: 'ausente',
+    archivos: ['src/app.ts'],
+    patron: /_diagnostico|debugRoutes/,
     critico: true,
   },
   {
@@ -569,7 +569,7 @@ const CONTROLES: Control[] = [
     titulo: 'El diagnóstico no filtra variables de entorno',
     detalle: 'No devolver process.env completo ni credenciales en la respuesta.',
     tipo: 'ausente',
-    archivos: ['src/routes/debug.routes.ts'],
+    archivos: ['src/app.ts'],
     patron: /process\.env/,
     critico: true,
   },

@@ -8,7 +8,7 @@ const servidor = crearServidor('test');
 function contextoConRol(rol: 'admin' | 'barista' | 'mozo' | 'cliente' | null, id = 1): Contexto {
     return {
         usuario: rol
-        ? { id, usuario: `test_${rol}`, nombre: `Test ${rol}`, rol }
+        ? { id, username: `test_${rol}`, nombre: `Test ${rol}`, rol }
         : null,
         loaders: crearLoaders(),
         req: {} as Contexto['req'],
