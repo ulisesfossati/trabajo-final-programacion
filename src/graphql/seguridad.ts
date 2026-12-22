@@ -24,6 +24,43 @@ import type { Contexto } from './contexto';
 import { demasiadosIntentos, errorDeEntrada } from './errores';
 
 /* -----------------------------------------------------------------------------
+ * Falla 26 (specs/026): límite de alias por operación.
+ * -------------------------------------------------------------------------- */
+
+export const ALIAS_MAXIMOS = 5;
+
+/** Se rechaza antes de ejecutar. Cada fragmento se calcula una sola vez. */
+export const limitarAlias: ValidationRule = (context) => {
+  const calculados = new Map<string, number>();
+  const contar = (seleccion: SelectionSetNode | undefined): number => {
+    let total = 0;
+    for (const nodo of seleccion?.selections ?? []) {
+      if (nodo.kind === Kind.FIELD) {
+        total += (nodo.alias ? 1 : 0) + contar(nodo.selectionSet);
+      } else if (nodo.kind === Kind.INLINE_FRAGMENT) {
+        total += contar(nodo.selectionSet);
+      } else {
+        const nombre = nodo.name.value;
+        if (!calculados.has(nombre)) {
+          // El 0 provisorio evita colgarse con un fragmento cíclico.
+          calculados.set(nombre, 0);
+          calculados.set(nombre, contar(context.getFragment(nombre)?.selectionSet));
+        }
+        total += calculados.get(nombre) ?? 0;
+      }
+    }
+    return total;
+  };
+  return {
+    OperationDefinition(operacion) {
+      if (contar(operacion.selectionSet) > ALIAS_MAXIMOS) {
+        context.reportError(errorDeEntrada(`La operación supera el máximo de ${ALIAS_MAXIMOS} alias.`));
+      }
+    },
+  };
+};
+
+/* -----------------------------------------------------------------------------
  * Falla 27 (specs/027): límite de profundidad.
  * -------------------------------------------------------------------------- */
 
@@ -235,7 +272,7 @@ export const pluginsDeSeguridad: ApolloServerPlugin<Contexto>[] = [limitarCosto]
 
 /** Reglas que el motor aplica antes de ejecutar cada operación. */
 export const reglasDeValidacion: ValidationRule[] = [
-  // Falla 26 (specs/026): límite de alias por operación.
+  limitarAlias,
   // Falla 27 (specs/027): límite de profundidad.
   limitarProfundidad,
   // Falla 28 (specs/028): el costo necesita las variables y va en pluginsDeSeguridad.

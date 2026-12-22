@@ -1,5 +1,6 @@
 import { CATALOGO } from '../catalogo';
 import * as db from '../db';
+import { olvidarIntentos } from './intentos-login.service';
 import { inicializarBase, USUARIOS_INICIALES } from '../inicializar';
 import { sesiones } from '../middleware/sesion';
 
@@ -16,6 +17,7 @@ export async function resetear(): Promise<boolean> {
     USUARIOS_INICIALES.map((u) => u.username),
   ]);
   sesiones.clear();
+  olvidarIntentos();
   return true;
 }
 
