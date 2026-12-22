@@ -10,17 +10,25 @@ El proyecto **funciona**: la web anda, la API responde, los pedidos se calculan
 y los tests pasan. Sobre esa base hay **fallas de seguridad reales** (OWASP Top 10)
 que los alumnos tienen que encontrar, observar, explicar y corregir.
 
+En este repositorio esas fallas ya están corregidas: las 24 del TP4 y las 8
+propias de GraphQL (25 a 32) que trajo el trabajo final. Cada una tiene un test
+que la cubre.
+
 ---
 
 ## Trabajo final: API GraphQL
 
-La API se migra de REST a GraphQL en `POST /graphql` (Apollo Server 4 sobre el
-mismo Express). Las rutas REST siguen andando hasta que el front termine de
-migrar.
+La API se migró de REST a GraphQL en `POST /graphql` (Apollo Server 4 sobre el
+mismo Express). Del REST del TP4 queda una sola ruta, la subida de imágenes del
+panel (`POST /api/admin/imagenes`), porque GraphQL no transporta archivos.
 
 - **Especificaciones**: con [Spec-Kit](https://github.com/github/spec-kit), en
   `specs/NNN-nombre/` (`spec.md`, `plan.md` y `tasks.md`). La base común es
   `specs/000-base-graphql/`.
+- **Seguridad**: [`SEGURIDAD-GRAPHQL.md`](SEGURIDAD-GRAPHQL.md) cuenta las fallas
+  25 a 32: qué es cada una, cómo se observó, cómo se corrigió y qué test la cubre.
+- **REST contra GraphQL**: [`REST-VS-GRAPHQL.md`](REST-VS-GRAPHQL.md) compara las
+  dos versiones con las peticiones y los bytes medidos en cada pantalla.
 - **Tipos**: `src/graphql/schema.graphql` es la única fuente de verdad. Después
   de cambiarlo se regeneran los tipos y se sube `src/graphql/tipos.generados.ts`
   en el mismo commit:
@@ -31,7 +39,7 @@ migrar.
 
 | Nivel de tests | Comando |
 |---|---|
-| Unitarios, resolvers e integración (TP4 con `node:test` y después Vitest) | `docker compose exec app npm test` |
+| Unitarios, resolvers e integración (Vitest) | `docker compose exec app npm test` |
 | Seguridad (batería del TP4 y fallas 25 a 32) | `docker compose exec app npm run test:seguridad` |
 | Análisis estático de seguridad | `docker compose exec app npm run check:security` |
 | Tipos | `docker compose exec app npm run typecheck` |
@@ -251,7 +259,8 @@ existe o está dado de baja.
 Requisitos: **Docker Desktop** (o Docker Engine + Compose v2).
 
 ```bash
-cd cafeteria-origen
+git clone https://github.com/ulisesfossati/trabajo-final-programacion.git
+cd trabajo-final-programacion
 cp .env.example .env      # y completar POSTGRES_PASSWORD y DB_PASSWORD
 docker compose up -d --build
 ```
@@ -302,10 +311,14 @@ Los niveles y sus comandos están en la tabla de
 |---|---|---|
 | `tests/unitarios/` | Funciones sueltas, sin base: Zod, permisos, errores, precio, transiciones, reglas de profundidad y costo | `npm test` |
 | `tests/graphql/` | Resolvers e integración contra la base, con `executeOperation` o Supertest | `npm test` |
-| `tests/{productos,pedidos,auth,reportes}.test.ts` | Los tests funcionales del TP4, por las rutas REST, hasta que se borren | `npm test` |
 | `tests/seguridad-graphql/` | La batería del TP4 por `/graphql` y los tests de las fallas nuevas (25 a 32) | `npm run test:seguridad` |
-| `tests/seguridad*` | La batería de seguridad del TP4, por las rutas REST | `npm run test:seguridad` |
-| `tests/e2e/` | Dos recorridos en el navegador: un cliente arma y envía un pedido; la barista lo ve en la cola y lo pasa a LISTO | `npm run test:e2e` |
+| `tests/e2e/` | Tres recorridos en el navegador: un cliente arma y envía un pedido; la barista lo ve en la cola y lo pasa a LISTO; un cliente inicia sesión y publica una reseña | `npm run test:e2e` |
+
+Los tests del TP4 que iban por las rutas REST (`tests/*.test.ts` y
+`tests/seguridad/`) se pasaron a GraphQL: están en `tests/graphql/` y
+`tests/seguridad-graphql/`, entre ellos los que terminan en `-del-tp4`. Los
+archivos originales quedan en el repo como referencia, pero ya no corren: las
+rutas que probaban no existen.
 
 Los tests nuevos nombran el criterio de su spec (`CA-3: …`), así se puede ir
 de `specs/NNN-nombre/spec.md` a su test y al revés. Las dos baterías tienen que
@@ -347,31 +360,35 @@ En la base se guardan hasheadas con bcrypt, nunca en texto plano.
 ## 3. Estructura
 
 ```
-cafeteria-origen/
+trabajo-final-programacion/
 ├── docker-compose.yml          # app + base de datos, red propia (10.89.0.0/24)
 ├── Dockerfile
 ├── tsconfig.json               # configuración de TypeScript
+├── codegen.ts                  # tipos de los resolvers a partir del esquema
+├── vitest.config.ts            # qué carpetas corre npm test
+├── playwright.config.ts        # E2E: levanta su propio servidor en el puerto 3100
 ├── docker/initdb/              # esquema SQL + usuario de mínimos privilegios
+├── specs/NNN-nombre/           # spec.md, plan.md y tasks.md de cada funcionalidad y falla
+├── informe/                    # informe del TP4, una página por tema
 ├── src/
 │   ├── server.ts               # arranque
-│   ├── app.ts                  # Express, middlewares, rutas
-│   ├── config.ts               # configuración  ← secretos hardcodeados (falla)
+│   ├── app.ts                  # Express: cabeceras, estáticos, /api/salud y /graphql
+│   ├── config.ts               # configuración (los secretos vienen del .env)
 │   ├── db.ts                   # pool de PostgreSQL
 │   ├── catalogo.ts             # catálogo y cálculo de precios
 │   ├── inicializar.ts          # carga inicial de datos
 │   ├── tipos.ts                # tipos compartidos (filas de la base, sesión)
-│   ├── middleware/             # sesión, auth, errores
-│   ├── services/               # lógica de negocio  ← inyecciones SQL
-│   ├── routes/                 # endpoints REST
-│   └── public/                 # el sitio web (HTML + CSS + JS)
-├── tests/                      # tests funcionales (npm test)
-│   ├── productos.test.ts
-│   ├── pedidos.test.ts
-│   ├── auth.test.ts
-│   ├── reportes.test.ts
-│   ├── seguridad.test.ts            # batería de seguridad (npm run test:seguridad)
-│   ├── seguridad-login.test.ts      # (aislada: usa el rate limiter)
-│   └── seguridad-fuerza-bruta.test.ts
+│   ├── graphql/                # esquema, resolvers, contexto, loaders, permisos, errores y límites
+│   ├── services/               # lógica de negocio y SQL parametrizado
+│   ├── middleware/             # sesión, autorización, CSRF y errores
+│   ├── routes/admin.routes.ts  # la única ruta REST: subida de imágenes
+│   └── public/                 # el sitio, el panel y la barra (HTML + CSS + JS)
+├── tests/
+│   ├── unitarios/              # sin base de datos (npm test)
+│   ├── graphql/                # resolvers e integración (npm test)
+│   ├── seguridad-graphql/      # batería del TP4 y fallas 25 a 32 (npm run test:seguridad)
+│   ├── e2e/                    # Playwright (npm run test:e2e)
+│   └── *.test.ts, seguridad/   # tests del TP4 por REST: referencia, ya no corren
 └── scripts/check-security.ts   # checklist de seguridad (npm run check:security)
 ```
 
@@ -380,27 +397,15 @@ cafeteria-origen/
 ## 4. API
 
 La API es `POST /graphql`: el esquema final y los ejemplos de las operaciones
-están en [Trabajo final](#trabajo-final-api-graphql). Hasta que termine la
-migración siguen andando las rutas REST del TP4:
+están en [Trabajo final](#trabajo-final-api-graphql). Las rutas REST del TP4 se
+borraron; quedan éstas:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/productos?tipo=&variedad=&q=` | Catálogo con filtros |
-| GET | `/api/productos/variedades` | Orígenes disponibles |
-| GET | `/api/productos/:id` | Un producto |
-| POST | `/api/pedidos` | Crear pedido (devuelve el total) |
-| GET | `/api/pedidos?mesa=` | Pedidos de todas las mesas |
-| GET | `/api/pedidos/:id` | Pedido con sus items |
-| PATCH | `/api/pedidos/:id/estado` | Cambiar estado |
-| GET | `/api/reportes/facturacion` | Total facturado |
-| GET | `/api/reportes/cantidad-vendida` | Unidades por tipo |
-| GET | `/api/reportes/mas-vendido` | Producto más vendido |
-| GET | `/api/reportes/ticket-promedio` | Ticket promedio |
-| GET | `/api/reportes/ventas-por-variedad?variedad=` | Ventas por origen |
-| GET | `/api/comentarios` · POST `/api/comentarios` | Reseñas |
-| POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth/yo` | Sesión |
-| — | `/api/admin/*` | Panel (usuarios, productos, conexión, subida de archivos) |
-| GET | `/api/_diagnostico` | Diagnóstico del servidor |
+| POST | `/graphql` | Toda la API: catálogo, pedidos, reseñas, sesión, panel y reportes. Las consultas también entran por `GET`; las mutaciones, sólo por `POST` |
+| POST | `/api/admin/imagenes` | Subida de una imagen del panel: JSON con el archivo en base64, sólo para administradores y con token CSRF |
+| GET | `/api/csrf-token` | El token CSRF que pide la subida de imágenes |
+| GET | `/api/salud` | Healthcheck |
 
 ### Reglas de negocio
 
@@ -447,7 +452,13 @@ La tabla es un resumen; el **inventario detallado con archivo y línea** está e
 | 23 | **Sin cabeceras de seguridad** (helmet, CSP) | `app.ts` | XSS-03 / CFG-01 |
 | 24 | **Base de datos sin contraseña y con el superusuario** | `docker-compose.yml` | SQLI-03/05 |
 
-Los detalle de cada falla, cómo observarlas **sin automatizar** y cómo
+La columna *Dónde* es la ubicación en la versión original del proyecto. Las 24
+se corrigieron en el TP4 (el informe está en [`informe/`](informe/)). En el
+trabajo final las rutas REST se borraron, salvo la subida de imágenes: lo que
+hacían lo hacen ahora los resolvers de `src/graphql/resolvers/`, con las mismas
+correcciones y la batería de tests pasada a GraphQL.
+
+El detalle de cada falla, cómo observarlas **sin automatizar** y cómo
 corregirlas están en:
 
 - **[`VULNERABILIDADES.md`](VULNERABILIDADES.md)** — **catálogo completo** con la
