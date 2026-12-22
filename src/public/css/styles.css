@@ -347,3 +347,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
   .barra-columnas { grid-template-columns: 1fr; }
 }
+
+/* El atributo hidden tiene que ganarle a display de .card y .form-card. */
+[hidden] { display: none !important; }
+.reviews-forms { display: flex; flex-direction: column; gap: 1rem; }

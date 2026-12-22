@@ -4,7 +4,6 @@
 (function () {
   'use strict';
 
-  var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
 
   // Operaciones de GraphQL: constantes con nombre, los valores van en variables.
@@ -20,6 +19,24 @@
   var CREAR_PEDIDO = [
     'mutation CrearPedido($input: NuevoPedidoInput!) {',
     '  crearPedido(input: $input) { id estado total mesa { numero } }',
+    '}',
+  ].join('\n');
+
+  var QUERY_YO = 'query Yo { yo { id usuario nombre rol } }';
+
+  var MUTATION_LOGIN = [
+    'mutation Login($usuario: String!, $contrasena: String!) {',
+    '  login(usuario: $usuario, contrasena: $contrasena) { id usuario nombre rol }',
+    '}',
+  ].join('\n');
+
+  var MUTATION_LOGOUT = 'mutation Logout { logout }';
+
+  var QUERY_RESENAS = 'query Resenas { resenas(limit: 20) { id autor texto puntaje } }';
+
+  var MUTATION_CREAR_RESENA = [
+    'mutation CrearResena($texto: String!, $puntaje: Int!) {',
+    '  crearResena(texto: $texto, puntaje: $puntaje) { id autor texto puntaje }',
     '}',
   ].join('\n');
 
@@ -71,49 +88,6 @@
   /** Párrafo de "lista vacía" con el estilo del sitio. */
   function vacio(texto) {
     return crear('p', 'empty', texto);
-  }
-
-  /* ------------------------------------------------------------ anti-CSRF */
-  // El token se pide una vez a GET /api/csrf-token y se manda en la cabecera
-  // X-CSRF-Token en cada POST/PUT/PATCH/DELETE (#8).
-  var tokenCsrf = null;
-
-  function obtenerTokenCsrf() {
-    if (!tokenCsrf) {
-      tokenCsrf = fetch(API + '/csrf-token', { credentials: 'same-origin' })
-        .then(function (res) { return res.json(); })
-        .then(function (data) { return data.token || ''; })
-        .catch(function () { tokenCsrf = null; return ''; });
-    }
-    return tokenCsrf;
-  }
-
-  function api(url, opciones) {
-    opciones = opciones || {};
-    var metodo = (opciones.method || 'GET').toUpperCase();
-    var cambiaEstado = metodo !== 'GET' && metodo !== 'HEAD';
-
-    return (cambiaEstado ? obtenerTokenCsrf() : Promise.resolve(null)).then(function (token) {
-      if (token) {
-        opciones.headers = Object.assign({}, opciones.headers, { 'X-CSRF-Token': token });
-      }
-      return fetch(API + url, opciones);
-    }).then(function (res) {
-      // Si el token venció (por ejemplo, se borraron las cookies), se pide otro
-      // para la próxima vez.
-      if (res.status === 403 && cambiaEstado) tokenCsrf = null;
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
-    });
   }
 
   function guardarCarrito() {
@@ -336,28 +310,73 @@
     });
   }
 
+  /* ---------------------------------------------------------------- sesión */
+  /** Muestra el login o el formulario de reseña según haya o no una sesión. */
+  function mostrarSesion(usuario) {
+    $('#form-login').hidden = !!usuario;
+    $('#form-resena').hidden = !usuario;
+    // El nombre viene del servidor: textContent, nunca HTML.
+    $('#sesion-nombre').textContent = usuario ? usuario.nombre || usuario.usuario : '';
+  }
+
+  function consultarSesion() {
+    return consultar(QUERY_YO).then(function (data) {
+      mostrarSesion(data.yo);
+    }).catch(function () {
+      mostrarSesion(null);
+    });
+  }
+
+  function iniciarSesion(evento) {
+    evento.preventDefault();
+    var feedback = $('#login-feedback');
+    feedback.className = 'form-feedback';
+    feedback.textContent = 'Entrando…';
+
+    consultar(MUTATION_LOGIN, {
+      usuario: $('#login-usuario').value,
+      contrasena: $('#login-contrasena').value,
+    }).then(function (data) {
+      $('#form-login').reset();
+      feedback.textContent = '';
+      mostrarSesion(data.login);
+    }).catch(function (error) {
+      feedback.className = 'form-feedback is-error';
+      feedback.textContent = error.message;
+    });
+  }
+
+  function cerrarSesion() {
+    consultar(MUTATION_LOGOUT).then(function () {
+      mostrarSesion(null);
+    }).catch(function () {
+      mostrarSesion(null);
+    });
+  }
+
   /* --------------------------------------------------------------- reseñas */
   function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
+    return consultar(QUERY_RESENAS).then(function (data) {
       var cont = $('#lista-resenas');
-      if (!resp.ok || !resp.data.comentarios || resp.data.comentarios.length === 0) {
+      if (data.resenas.length === 0) {
         reemplazar(cont, [vacio('Todavía no hay reseñas. ¡Sé el primero!')]);
         return;
       }
-      // Corrección XSS almacenado (#6): autor y texto vienen de la base,
-      // escritos por cualquier visitante. Se pintan con textContent, así que
-      // una reseña con "<script>" se lee como texto y no se ejecuta.
-      reemplazar(cont, resp.data.comentarios.map(function (c) {
-        // La calificación se acota a 0..5 por si en la base quedó algo raro.
-        var n = Math.max(0, Math.min(5, Math.floor(Number(c.calificacion) || 0)));
+      // Corrección XSS almacenado (#6): autor y texto los escribió cualquier
+      // visitante. Se pintan con textContent: un "<script>" se lee como texto.
+      reemplazar(cont, data.resenas.map(function (r) {
+        // El puntaje se acota a 0..5 por si en la base quedó algo raro.
+        var n = Math.max(0, Math.min(5, Math.floor(Number(r.puntaje) || 0)));
         return crear('article', 'review', [
           crear('div', 'review-head', [
-            crear('span', 'review-author', c.autor),
+            crear('span', 'review-author', r.autor),
             crear('span', 'review-stars', '★'.repeat(n)),
           ]),
-          crear('p', 'review-text', c.texto),
+          crear('p', 'review-text', r.texto),
         ]);
       }));
+    }).catch(function () {
+      reemplazar($('#lista-resenas'), [vacio('No se pudieron cargar las reseñas.')]);
     });
   }
 
@@ -367,20 +386,19 @@
     feedback.className = 'form-feedback';
     feedback.textContent = 'Publicando…';
 
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
+    consultar(MUTATION_CREAR_RESENA, {
       texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
+      puntaje: Number($('#resena-calificacion').value),
+    }).then(function () {
       feedback.className = 'form-feedback is-ok';
       feedback.textContent = '¡Gracias por tu reseña!';
       $('#form-resena').reset();
       cargarReseñas();
+    }).catch(function (error) {
+      feedback.className = 'form-feedback is-error';
+      feedback.textContent = 'No se pudo publicar: ' + error.message;
+      // Si la sesión venció, se vuelve a pedir el login.
+      if (error.codigo === 'UNAUTHENTICATED') mostrarSesion(null);
     });
   }
 
@@ -429,10 +447,13 @@
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
     $('#form-resena').addEventListener('submit', enviarReseña);
+    $('#form-login').addEventListener('submit', iniciarSesion);
+    $('#boton-logout').addEventListener('click', cerrarSesion);
 
     // Carga inicial
     cargarProductos();
     cargarReseñas();
+    consultarSesion();
     renderCarrito();
   }
 
