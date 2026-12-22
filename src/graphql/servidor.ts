@@ -26,7 +26,9 @@ export function opcionesDeApollo(entorno = process.env.NODE_ENV): ApolloServerOp
     validationRules: reglasDeValidacion,
     // F1: deshabilita Apollo Sandbox / Playground en GET /graphql.
     plugins: [ApolloServerPluginLandingPageDisabled(), ...pluginsDeSeguridad],
-    formatError: formatearError,
+    // Falla 31: el stack no viaja al cliente en ningún entorno.
+    includeStacktraceInErrorResponses: false,
+    formatError: (formateado, original) => formatearError(formateado, entorno, original),
   };
 }
 
